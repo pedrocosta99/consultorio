@@ -39,3 +39,50 @@ export type Acesso = z.infer<typeof acessoSchema>;
 export function podeLerClinico(papel: Papel): boolean {
   return papel === "dono" || papel === "profissional";
 }
+
+// ── Login ────────────────────────────────────────────────────
+
+/** Por que a API recusou uma conta que entrou: a tela decide o próximo passo. */
+export const CODIGOS_ACESSO = ["entrar", "sem_acesso"] as const;
+export type CodigoAcesso = (typeof CODIGOS_ACESSO)[number];
+
+/**
+ * Como este servidor deixa entrar. "local": abre direto, sem login (só nesta máquina).
+ * "login": Identity Platform; a chave do Firebase é pública por natureza.
+ */
+export const modoAcessoSchema = z
+  .discriminatedUnion("modo", [
+    z.object({ modo: z.literal("local") }),
+    z.object({
+      modo: z.literal("login"),
+      projeto: z.string(),
+      chave: z.string(),
+      dominio: z.string(),
+      /** URL do emulador do Firebase Auth (desenvolvimento), ou null. */
+      emulador: z.string().nullable(),
+    }),
+  ])
+  .meta({ id: "ModoAcesso" });
+export type ModoAcesso = z.infer<typeof modoAcessoSchema>;
+
+export const DIAS_CONVITE = 7;
+
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email("E-mail inválido").max(254));
+
+export const conviteEntradaSchema = z.object({ email: emailSchema, papel: z.enum(PAPEIS) });
+export type ConviteEntrada = z.infer<typeof conviteEntradaSchema>;
+
+/** Convite ainda não usado, para quem administra. */
+export const conviteSchema = z
+  .object({ id: z.string(), email: z.string(), papel: z.enum(PAPEIS), expiraEm: z.iso.datetime(), criadoEm: z.iso.datetime() })
+  .meta({ id: "Convite" });
+export type Convite = z.infer<typeof conviteSchema>;
+
+/** O que quem tem o link vê antes de criar o acesso. */
+export const conviteAbertoSchema = z.object({ email: z.string(), consultorio: z.string(), papel: z.enum(PAPEIS) }).meta({ id: "ConviteAberto" });
+export type ConviteAberto = z.infer<typeof conviteAbertoSchema>;
+
+export const membroSchema = z
+  .object({ usuarioId: z.string(), nome: z.string(), email: z.string(), papel: z.enum(PAPEIS), voce: z.boolean() })
+  .meta({ id: "Membro" });
+export type Membro = z.infer<typeof membroSchema>;

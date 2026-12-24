@@ -9,10 +9,14 @@
  *   CONSULTORIO_WEB       pasta do web compilado: se definida, a API também serve o web
  *   CONSULTORIO_CONTAINER "1" dentro do container: única situação em que HOST e o banco podem
  *                         não ser loopback (o container só é publicado em 127.0.0.1)
+ *   FIREBASE_PROJETO      liga o login (projeto do Identity Platform). Sem ela, o app abre direto
+ *   FIREBASE_CHAVE        chave web do Firebase (pública)
+ *   FIREBASE_DOMINIO      domínio do login (padrão <projeto>.firebaseapp.com)
+ *   FIREBASE_AUTH_EMULATOR_HOST  emulador do Firebase Auth (desenvolvimento)
  *   CONSULTORIO_AGORA     fixa o relógio (testes)
  *
  * SIGILO: fora do container, o servidor só escuta no loopback e só fala com um banco da
- * própria máquina (regra do CLAUDE.md até a Fase 6.3).
+ * própria máquina. Sem login, a API só atende chamadas para o loopback (ver app.ts).
  */
 import path from "node:path";
 
@@ -37,6 +41,35 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const porta = Number(env.PORT ?? env.API_PORT ?? 8787);
   if (!Number.isInteger(porta) || porta <= 0 || porta > 65535) throw new Error(`Porta inválida: ${env.PORT ?? env.API_PORT}`);
   return { host, porta, web: env.CONSULTORIO_WEB || null, container };
+}
+
+export interface ConfigLogin {
+  projeto: string;
+  chave: string;
+  dominio: string;
+  /** "127.0.0.1:9099", ou null no Identity Platform de verdade. */
+  emulador: string | null;
+}
+
+/** null = versão local, que abre direto. */
+export function lerLogin(env: NodeJS.ProcessEnv = process.env): ConfigLogin | null {
+  const projeto = env.FIREBASE_PROJETO;
+  const emulador = env.FIREBASE_AUTH_EMULATOR_HOST || null;
+  if (!projeto) {
+    // No Cloud Run, esquecer a variável não pode virar um app aberto.
+    if (env.K_SERVICE) throw new Error("Defina FIREBASE_PROJETO: na nuvem o app não roda sem login.");
+    if (emulador) throw new Error("FIREBASE_AUTH_EMULATOR_HOST sem FIREBASE_PROJETO.");
+    return null;
+  }
+  if (emulador) {
+    // Os tokens do emulador não têm assinatura: qualquer um os inventa. Só nesta máquina.
+    if (env.CONSULTORIO_CONTAINER === "1" || env.K_SERVICE) throw new Error("O emulador do Firebase não pode ser usado no container.");
+    if (!LOOPBACK.has(emulador.replace(/:\d+$/, ""))) throw new Error("O emulador do Firebase precisa estar em 127.0.0.1.");
+    if (!projeto.startsWith("demo-")) throw new Error('Com o emulador, o projeto precisa começar com "demo-".');
+    return { projeto, chave: "emulador", dominio: "localhost", emulador };
+  }
+  if (!env.FIREBASE_CHAVE) throw new Error("Defina FIREBASE_CHAVE (chave web do projeto no Firebase).");
+  return { projeto, chave: env.FIREBASE_CHAVE, dominio: env.FIREBASE_DOMINIO || `${projeto}.firebaseapp.com`, emulador: null };
 }
 
 /** URL do banco. Fora do container, recusa um servidor que não seja desta máquina. */

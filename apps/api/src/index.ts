@@ -7,9 +7,9 @@ import { log } from "./infra/log";
 import { adaptadorGoogle, app } from "./app";
 import { processarFila, type Executor } from "./agendaGoogle";
 import { noConsultorio } from "./db/conexao";
+import { integracoesGoogle } from "./db/schema";
 import { bancoAtual } from "./estado";
 import { agora } from "./infra/relogio";
-import { CONSULTORIO_LOCAL, contextoLocal } from "./servico";
 
 // SIGILO: fora do container, só loopback (lerConfig recusa outro HOST).
 const config = lerConfig();
@@ -31,8 +31,12 @@ serve({ fetch: raiz.fetch, hostname: config.host, port: config.porta }, (info) =
 setInterval(async () => {
   try {
     const { db } = await bancoAtual();
-    const executar: Executor = (fn) => noConsultorio(db, CONSULTORIO_LOCAL, fn);
-    await processarFila(executar, await executar(contextoLocal), adaptadorGoogle, agora());
+    // Uma passada por conexão, sempre dentro do consultório dela.
+    const conexoes = await db.select({ consultorioId: integracoesGoogle.consultorioId, usuarioId: integracoesGoogle.usuarioId }).from(integracoesGoogle);
+    for (const { consultorioId, usuarioId } of conexoes) {
+      const executar: Executor = (fn) => noConsultorio(db, consultorioId, fn);
+      await processarFila(executar, { consultorioId, usuarioId, papel: "dono" }, adaptadorGoogle, agora());
+    }
   } catch {
     // banco fora do ar: tenta na próxima
   }

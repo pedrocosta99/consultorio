@@ -1,33 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { FUSO_CONSULTORIO, type Moeda } from "@consultorio/shared";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FUSO_CONSULTORIO, type Preferencias, type PreferenciasParciais, type TamanhoTexto, type Tema } from "@consultorio/shared";
 import { gravarPreferencia, lerPreferencia } from "@/lib/storage";
 import { PALETA_PADRAO, PALETAS } from "@/lib/paletas";
 
-export type Tema = "claro" | "escuro" | "sistema";
-export type TamanhoTexto = "normal" | "grande" | "maior";
+export type { TamanhoTexto, Tema };
 
 /** Tamanho base do rem: tudo (texto, espaçamentos) acompanha. */
 export const ESCALA_TEXTO: Record<TamanhoTexto, string> = { normal: "100%", grande: "112.5%", maior: "125%" };
-
-export interface Preferencias {
-  tema: Tema;
-  /** Fuso em que a agenda é exibida. */
-  fusoPrincipal: string;
-  /** Segundo fuso mostrado ao lado (null = desligado). */
-  fusoSecundario: string | null;
-  /** Mostra só iniciais/pseudônimo dos pacientes em toda a interface. */
-  modoDiscreto: boolean;
-  /** Id de uma paleta de `lib/paletas.ts`, ou "personalizada". */
-  paleta: string;
-  /** Usado quando `paleta` é "personalizada". */
-  corPersonalizada: { matiz: number; croma: number };
-  tamanhoTexto: TamanhoTexto;
-  /**
-   * Finanças: "separada" mostra cada moeda à parte (sem somar); uma moeda converte
-   * tudo para ela na exibição, pela cotação do dia de cada movimento.
-   */
-  moedaExibicao: "separada" | Moeda;
-}
 
 const PADRAO: Preferencias = {
   tema: "sistema",
@@ -51,6 +30,10 @@ const CHAVE = "consultorio:preferencias";
 interface Ctx extends Preferencias {
   atualizar: (p: Partial<Preferencias>) => void;
   temaEfetivo: "claro" | "escuro";
+  /** Aplica o que veio do servidor, sem avisar `aoMudar`. */
+  aplicar: (p: PreferenciasParciais) => void;
+  /** Quem guarda as mudanças no servidor (com login); null = ninguém. */
+  aoMudar: (fn: ((p: PreferenciasParciais) => void) | null) => void;
 }
 
 const PreferenciasCtx = createContext<Ctx | null>(null);
@@ -87,18 +70,32 @@ export function PreferenciasProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.fontSize = ESCALA_TEXTO[prefs.tamanhoTexto] ?? "100%";
   }, [prefs.tamanhoTexto]);
 
+  const ouvinte = useRef<((p: PreferenciasParciais) => void) | null>(null);
+  const aoMudar = useCallback<Ctx["aoMudar"]>((fn) => {
+    ouvinte.current = fn;
+  }, []);
+  const aplicar = useCallback<Ctx["aplicar"]>(
+    (p) =>
+      setPrefs((atual) => {
+        const novo = { ...atual, ...p };
+        gravarPreferencia(CHAVE, novo);
+        return novo;
+      }),
+    [],
+  );
+
   const valor = useMemo<Ctx>(
     () => ({
       ...prefs,
       temaEfetivo,
-      atualizar: (p) =>
-        setPrefs((atual) => {
-          const novo = { ...atual, ...p };
-          gravarPreferencia(CHAVE, novo);
-          return novo;
-        }),
+      aplicar,
+      aoMudar,
+      atualizar: (p) => {
+        aplicar(p);
+        ouvinte.current?.(p);
+      },
     }),
-    [prefs, temaEfetivo],
+    [prefs, temaEfetivo, aplicar, aoMudar],
   );
 
   return <PreferenciasCtx.Provider value={valor}>{children}</PreferenciasCtx.Provider>;

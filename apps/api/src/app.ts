@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { OpenAPIHono, z } from "@hono/zod-openapi";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
@@ -11,6 +12,9 @@ import {
   compromissoSchema,
   configuracoesSchema,
   contaSchema,
+  conviteAbertoSchema,
+  conviteEntradaSchema,
+  conviteSchema,
   contratoEntradaSchema,
   contratoSchema,
   cotacaoSchema,
@@ -21,7 +25,9 @@ import {
   lancamentoEntradaSchema,
   lancamentoPatchSchema,
   lancamentoSchema,
+  membroSchema,
   mensagensSchema,
+  modoAcessoSchema,
   MOEDA_PRINCIPAL,
   moedaSchema,
   notaEntradaSchema,
@@ -32,6 +38,7 @@ import {
   pagamentoEntradaSchema,
   pagamentoSchema,
   podeLerClinico,
+  preferenciasParciaisSchema,
   reciboEntradaSchema,
   resultadoBuscaSchema,
   sessaoAvulsaSchema,
@@ -43,6 +50,9 @@ import {
   TITULOS_SESSAO,
   type Contexto,
 } from "@consultorio/shared";
+import * as acesso from "./acesso";
+import { lerLogin } from "./infra/config";
+import { dentroDoLimite } from "./infra/limite";
 import { comCampos, comId, documentoOpenApi, feito, feitoSchema, paginacao, paginaDe, pdf, rota, rotaComCorpo } from "./contrato";
 import { sql } from "drizzle-orm";
 import { noConsultorio, type Db } from "./db/conexao";
@@ -63,6 +73,8 @@ type Env = {
     /** Só nas rotas de SEM_TRANSACAO: transações curtas no consultório e a conexão do dono (backup). */
     executar: google.Executor;
     dono: Db;
+    /** Com login: a conta do token (que pode ainda não ser membro de nada). */
+    identidade: acesso.Identidade;
   };
 };
 
@@ -93,21 +105,65 @@ app.use("*", async (c, next) => {
 });
 
 // ── Defesas de borda ─────────────────────────────────────────
-// 1) Host: só loopback (protege contra DNS rebinding).
-// 2) Cabeçalho próprio em toda chamada: outro site não consegue enviá-lo sem
-//    preflight de CORS, que esta API nunca autoriza.
+// Sem login (versão local) ou com o emulador, a API só atende esta máquina:
+//   1) Host: só loopback (protege contra DNS rebinding).
+//   2) Sem login, cabeçalho próprio em toda chamada: outro site não consegue enviá-lo sem
+//      preflight de CORS, que esta API nunca autoriza.
+// Com login, toda chamada leva o ID token no Authorization (que o navegador nunca manda sozinho).
+
+const login = lerLogin();
+/** Com o Identity Platform de verdade: fora desta máquina. */
+const naNuvem = !!login && !login.emulador;
+
+const LIVRES = new Set(["/api/health", "/api/pronto", "/api/acesso"]);
+/** Só o token do convite: quem o abre ainda não tem conta. */
+const SEM_CONTA = new Set(["/api/convites/abrir"]);
+/** Só na versão local: mexem no banco inteiro ou em pastas do servidor. */
+const SO_LOCAL = /^\/api\/(backup(\/.*)?|dados-ficticios)$/;
+
+function ipDe(c: Context<Env>): string {
+  try {
+    return getConnInfo(c).remote.address ?? "?";
+  } catch {
+    return "?"; // chamada direta, nos testes
+  }
+}
+const limitar = (chave: string, maximo: number) => {
+  if (!dentroDoLimite(chave, maximo)) throw new srv.ErroDominio(429, "Muitas tentativas. Espere um minuto e tente de novo.");
+};
+
 app.use("*", async (c, next) => {
-  const host = (c.req.header("host") ?? "").replace(/:\d+$/, "");
-  if (host !== "127.0.0.1" && host !== "localhost") return c.json({ erro: "Host não permitido" }, 403);
-  const livre = c.req.path === "/api/health" || c.req.path === "/api/pronto";
-  if (!livre && c.req.header("x-consultorio") !== "1") return c.json({ erro: "Cabeçalho ausente" }, 403);
   c.header("Cache-Control", "no-store");
+  if (!naNuvem) {
+    const host = (c.req.header("host") ?? "").replace(/:\d+$/, "");
+    if (host !== "127.0.0.1" && host !== "localhost") return c.json({ erro: "Host não permitido" }, 403);
+  }
+  if (LIVRES.has(c.req.path)) return next();
+  if (!login) {
+    if (c.req.header("x-consultorio") !== "1") return c.json({ erro: "Cabeçalho ausente" }, 403);
+    return next();
+  }
+  if (naNuvem && SO_LOCAL.test(c.req.path)) throw new srv.ErroDominio(403, "Disponível só na versão local.");
+  if (SEM_CONTA.has(c.req.path)) {
+    limitar(`convite:${ipDe(c)}`, 30);
+    return next();
+  }
+  const token = /^Bearer (.+)$/.exec(c.req.header("authorization") ?? "")?.[1];
+  try {
+    if (!token) throw new srv.ErroDominio(401, "Entre na sua conta para continuar.", "entrar");
+    c.set("identidade", await acesso.verificarToken(token, login));
+  } catch (e) {
+    // Só conta quem foi recusado: um token válido nunca esbarra neste limite.
+    if (e instanceof srv.ErroDominio && e.status === 401) limitar(`recusado:${ipDe(c)}`, 60);
+    throw e;
+  }
+  limitar(`conta:${c.get("identidade").uid}`, 600);
   await next();
 });
 
 app.onError((err, c) => {
   if (err instanceof ZodError) return c.json({ erro: err.issues[0]?.message ?? "Dados inválidos" }, 400);
-  if (err instanceof srv.ErroDominio) return c.json({ erro: err.message }, err.status);
+  if (err instanceof srv.ErroDominio) return c.json({ erro: err.message, ...(err.codigo ? { codigo: err.codigo } : {}) }, err.status);
   if (err instanceof SenhaOuArquivoInvalido) return c.json({ erro: err.message }, 400);
   if (err instanceof HTTPException && err.status === 400) return c.json({ erro: "JSON inválido" }, 400);
   // SIGILO: só o tipo do erro e a rota; nunca a mensagem (pode conter dados) nem o corpo.
@@ -127,6 +183,16 @@ app.get("/pronto", async (c) => {
   }
 });
 
+/** Como entrar neste servidor: a tela pergunta antes de tudo. */
+app.openapi(rota("get", "/acesso", { tag: "Conta", resumo: "Como entrar neste servidor", publica: true, resposta: modoAcessoSchema }), (c) =>
+  c.json(
+    login
+      ? { modo: "login" as const, projeto: login.projeto, chave: login.chave, dominio: login.dominio, emulador: login.emulador ? `http://${login.emulador}` : null }
+      : { modo: "local" as const },
+    200,
+  ),
+);
+
 /** O contrato desta API (OpenAPI 3.1). O mesmo vai versionado em docs/openapi.json. */
 app.get("/openapi.json", (c) => c.json(documentoOpenApi(app)));
 
@@ -137,6 +203,23 @@ const SEM_TRANSACAO = /^\/api\/(cotacoes\/atualizar|integracoes\/google\/(sincro
 /** GETs que gravam: geram as sessões das próximas semanas. */
 const GET_QUE_GRAVA = new Set(["/api/sessoes", "/api/consultorio"]);
 
+// ── Entrar por convite (antes de haver consultório) ──────────
+// O token vai no corpo, nunca no endereço, para não ficar em registros de acesso.
+
+const tokenConvite = z.string().min(20).max(100);
+app.openapi(rotaComCorpo("post", "/convites/abrir", { tag: "Conta", resumo: "Dados do convite do link", publica: true, corpo: z.object({ token: tokenConvite }), resposta: conviteAbertoSchema }), async (c) =>
+  c.json(await acesso.abrirConvite((await bancoAtual()).db, c.req.valid("json").token), 200),
+);
+app.openapi(
+  rotaComCorpo("post", "/convites/aceitar", { tag: "Conta", resumo: "Entra no consultório com a conta atual", corpo: z.object({ token: tokenConvite, nome: z.string().trim().max(120).optional() }), resposta: feitoSchema }),
+  async (c) => {
+    if (!login) throw new srv.ErroDominio(409, "A versão local não usa convites.");
+    const e = c.req.valid("json");
+    await acesso.aceitarConvite((await bancoAtual()).db, c.get("identidade"), e.token, e.nome || undefined);
+    return c.json(feito, 200);
+  },
+);
+
 /** Desfaz a transação de uma requisição que terminou em erro (a resposta já está pronta). */
 class Desfazer extends Error {}
 
@@ -146,13 +229,15 @@ class Desfazer extends Error {}
  */
 app.use("*", async (c, next) => {
   const { db: dono } = await bancoAtual();
-  // Quem está usando e em qual consultório. Local: usuário fixo; com login (6.3), o token.
-  const consultorioId = srv.CONSULTORIO_LOCAL;
+  // Quem está usando e em qual consultório: pelo token ou, na versão local, o usuário fixo.
+  const quem = login ? await acesso.contextoDe(dono, c.get("identidade")) : null;
+  const consultorioId = quem?.consultorioId ?? srv.CONSULTORIO_LOCAL;
   if (SEM_TRANSACAO.test(c.req.path)) {
     const executar: google.Executor = (fn) => noConsultorio(dono, consultorioId, fn);
     c.set("dono", dono);
     c.set("executar", executar);
-    c.set("ctx", await executar(srv.contextoLocal));
+    c.set("ctx", quem ?? (await executar(srv.contextoLocal)));
+    exigirPapel(c);
     return next();
   }
   try {
@@ -161,7 +246,8 @@ app.use("*", async (c, next) => {
       consultorioId,
       async (tx) => {
         c.set("db", tx);
-        c.set("ctx", await srv.contextoLocal(tx));
+        c.set("ctx", quem ?? (await srv.contextoLocal(tx)));
+        exigirPapel(c);
         await next();
         if (c.error) throw new Desfazer();
       },
@@ -174,6 +260,19 @@ app.use("*", async (c, next) => {
 
 const db = (c: Context<Env>) => c.get("db");
 const ctx = (c: Context<Env>) => c.get("ctx");
+
+/** Rotas que só o dono usa: pessoas, registro de acesso e o que mexe no consultório inteiro. */
+const SO_DONO = /^\/api\/(convites|membros|acessos|backup)(\/.*)?$/;
+
+function exigirPapel(c: Context<Env>) {
+  const { papel } = ctx(c);
+  const { method, path } = c.req;
+  // Abrir uma ficha é anotado por quem atende; ler o registro é só do dono.
+  if (papel !== "dono" && SO_DONO.test(path) && !(method === "POST" && path === "/api/acessos")) throw new srv.ErroDominio(403, "Só o dono do consultório pode fazer isso.");
+  if (papel !== "dono" && method === "DELETE" && /^\/api\/pacientes\/[^/]+$/.test(path)) throw new srv.ErroDominio(403, "Só o dono exclui um paciente. Você pode arquivar.");
+  // O suporte vê a conta e a agenda, mas não altera nada (só as próprias preferências).
+  if (papel === "suporte" && method !== "GET" && path !== "/api/preferencias") throw new srv.ErroDominio(403, "O papel de suporte só consulta.");
+}
 
 /** Notas, prontuário e busca são só para quem atende (o suporte não lê). */
 function exigirClinico(c: Context<Env>) {
@@ -394,8 +493,37 @@ app.openapi(
   },
 );
 app.openapi(rota("get", "/acessos", { tag: "Conta", resumo: "Últimos acessos (só o dono)", resposta: z.array(acessoSchema) }), async (c) => {
-  if (ctx(c).papel !== "dono") throw new srv.ErroDominio(403, "Só o dono vê o registro de acesso.");
   return c.json(await srv.listarAcessos(db(c), ctx(c).consultorioId), 200);
+});
+
+// ── Pessoas e convites (só o dono) ───────────────────────────
+
+app.openapi(rota("get", "/membros", { tag: "Conta", resumo: "Quem faz parte do consultório", resposta: z.array(membroSchema) }), async (c) => c.json(await acesso.listarMembros(db(c), ctx(c)), 200));
+app.openapi(rota("delete", "/membros/{id}", { tag: "Conta", resumo: "Tira alguém do consultório", params: comId, resposta: feitoSchema }), async (c) => {
+  await acesso.removerMembro(db(c), ctx(c), c.req.valid("param").id);
+  return c.json(feito, 200);
+});
+app.openapi(rota("get", "/convites", { tag: "Conta", resumo: "Convites que ainda valem", resposta: z.array(conviteSchema) }), async (c) => c.json(await acesso.listarConvites(db(c)), 200));
+app.openapi(
+  rotaComCorpo("post", "/convites", {
+    tag: "Conta",
+    resumo: "Convida alguém. O `token` do link só aparece nesta resposta",
+    corpo: conviteEntradaSchema,
+    resposta: comCampos({ id: z.string(), token: z.string(), expiraEm: z.iso.datetime() }),
+  }),
+  async (c) => c.json({ ...feito, ...(await acesso.criarConvite(db(c), c.req.valid("json"), ctx(c).usuarioId)) }, 200),
+);
+app.openapi(rota("delete", "/convites/{id}", { tag: "Conta", resumo: "Cancela um convite", params: comId, resposta: feitoSchema }), async (c) => {
+  await acesso.cancelarConvite(db(c), c.req.valid("param").id);
+  return c.json(feito, 200);
+});
+
+// ── Preferências de quem está usando ─────────────────────────
+
+app.openapi(rota("get", "/preferencias", { tag: "Conta", resumo: "Aparência e fusos salvos", resposta: preferenciasParciaisSchema }), async (c) => c.json(await acesso.lerPreferencias(db(c), ctx(c).usuarioId), 200));
+app.openapi(rotaComCorpo("patch", "/preferencias", { tag: "Conta", resumo: "Salva só os campos enviados", corpo: preferenciasParciaisSchema, resposta: feitoSchema }), async (c) => {
+  await acesso.salvarPreferencias(db(c), ctx(c).usuarioId, c.req.valid("json"));
+  return c.json(feito, 200);
 });
 
 // ── Configurações ────────────────────────────────────────────

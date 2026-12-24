@@ -6,7 +6,7 @@ Nov 3, 2026 · @Pedro · revisado em 16 nov 2026 para a nuvem (banco vivo no Goo
 
 Um app com dois módulos que conversam entre si: **Consultório** (pacientes, sessões, cobranças, notas) e **Finanças** (entradas dos pacientes e lançamentos manuais: aluguel, supervisão…). Todo pagamento de paciente já conta como entrada em Finanças, sem digitar nada duas vezes.
 
-Hoje o app roda só na sua máquina (PostgreSQL local, sem login). O destino é um **app na nuvem**, com web agora e mobile depois, **login com e-mail/senha ou com Google**, banco vivo no **Google Cloud** e integração com o **Google Agenda**.
+Hoje o app roda só na sua máquina (PostgreSQL local). O login já existe, mas fica desligado na versão local. O destino é um **app na nuvem**, com web agora e mobile depois, **login com e-mail/senha ou com Google**, banco vivo no **Google Cloud** e integração com o **Google Agenda**.
 
 Princípios que guiam as decisões:
 
@@ -14,7 +14,7 @@ Princípios que guiam as decisões:
 - **Banco vivo na nuvem:** o Postgres no Google Cloud é a fonte da verdade. Não há sincronização de arquivos nem "um computador por vez". No desenvolvimento, o mesmo stack roda local.
 - **Registrar em segundos:** marcar uma sessão como realizada e paga deve levar 2 cliques; uma nota, um campo de texto.
 - **Multimoeda desde o dia 1:** BRL é a moeda principal; USD e EUR quando precisar.
-- **Sigilo por padrão:** login com MFA, isolamento por consultório no banco, registro de quem abriu o quê, dados no Brasil, e nada clínico sai do app (nem para o Google Agenda).
+- **Sigilo por padrão:** login só para convidados, isolamento por consultório no banco, registro de quem abriu o quê, dados no Brasil, e nada clínico sai do app (nem para o Google Agenda).
 - **Pronto para mais de um consultório:** `consultorio_id` desde já, para poder vender sem refazer.
 
 Fora do escopo por ora: integração direta com bancos (extratos). **Sem assistente de IA** (decisão de 16 nov 2026): nada de resumo, transcrição ou análise automática das notas. A emissão de nota fiscal e uma área do paciente entraram no plano em 16 nov 2026 (ver [App completo](#app-completo-fase-8)).
@@ -212,12 +212,12 @@ Sugestões de 16 nov 2026 para o app cobrir o dia a dia inteiro de quem atende, 
 | API | Hono (Node) + Zod + `@hono/zod-openapi` | Leve, tipada, mesmo container local e no Cloud Run |
 | Banco | PostgreSQL + Drizzle ORM | Banco vivo, RLS, backup contínuo. Local: Postgres em Docker; testes: PGlite |
 | Busca | `tsvector` + `unaccent` | Busca nas notas sem serviço extra |
-| Login | Identity Platform (Firebase Auth) | E-mail/senha e Google, MFA, SDK para web e mobile. Local: emulador do Firebase Auth |
+| Login | Identity Platform (Firebase Auth) | E-mail/senha e Google, SDK para web e mobile. Local: emulador do Firebase Auth |
 | Testes | Vitest + Playwright + axe | Regras de dinheiro e sessões, e telas em 1440/390 px |
 | Mobile | React Native + Expo | Reaproveita `packages/shared` e o cliente da API |
 | Infra | Pulumi (TypeScript) no Google Cloud | Ver [Infraestrutura no Google Cloud](#infraestrutura-no-google-cloud) |
 
-**Hoje:** API local em Hono com PostgreSQL (Fase 6.2), só em `127.0.0.1` e sem login (até a 6.3). O web busca tudo de uma vez (`GET /consultorio`) e recarrega tudo depois de cada mudança. Isso funciona na máquina, mas não serve para rede nem para o mobile; a Fase 6.1 troca por chamadas por recurso.
+**Hoje:** API local em Hono com PostgreSQL (Fase 6.2), só em `127.0.0.1`; o login (6.3) liga com `FIREBASE_PROJETO`. O web busca tudo de uma vez (`GET /consultorio`) e recarrega tudo depois de cada mudança. Isso funciona na máquina, mas não serve para rede nem para o mobile; a Fase 6.1 troca por chamadas por recurso.
 
 ## Modelo de dados
 
@@ -276,7 +276,7 @@ Valores sempre em centavos (inteiro) + código da moeda. Instantes em ISO UTC; d
 
 Notas clínicas são dado pessoal sensível pela LGPD, então o sistema trata sigilo como requisito, não como extra.
 
-- **Login:** e-mail/senha ou Google. MFA (app autenticador) obrigatório para o `dono`. O app bloqueia depois de um tempo sem uso e pede o login de novo.
+- **Login:** e-mail/senha ou Google. Sem app autenticador (decisão de 24 dez 2026); quem usa o Google tem a verificação em duas etapas da própria conta. O app bloqueia depois de 30 minutos sem uso e pede o login de novo.
 - **Só convidados entram:** sem cadastro aberto até a Fase 7. Quem faz login sem ser membro de um consultório vê "sem acesso".
 - **Isolamento:** RLS por `consultorio_id`. A API define o consultório da requisição dentro da transação; uma consulta sem ele não enxerga nada.
 - **Papéis:** `dono` faz tudo; `profissional` atende e registra; `suporte` ajuda com a conta e **não lê notas clínicas**.
@@ -313,7 +313,7 @@ Os dois projetos ficam numa só conta de cobrança. Quem refina o app só recebe
 | Web | Firebase Hosting (CDN + HTTPS automático) | Grátis nesse tamanho. Os registros na Cloudflare ficam "só DNS" (sem o proxy laranja), para o certificado sair |
 | API | Hono num container no **Cloud Run** (`southamerica-east1`), servido em `app.<domínio>/api/**` por um rewrite do Firebase Hosting | O mesmo `@hono/node-server` de hoje, sem adaptador. Desliga sem uso (mínimo 0 instâncias) e tem um teto de instâncias. Mesma origem do web: sem CORS no navegador e sem subdomínio `api.`. Limite: 60 s por requisição pelo Hosting |
 | Banco | **Cloud SQL PostgreSQL** em `southamerica-east1`, conectado pelo conector do Cloud Run com autenticação IAM | Sem VPC e sem NAT. O IP público fica sem redes autorizadas, então só o conector entra. Backup automático + PITR, proteção contra exclusão |
-| Login | **Identity Platform**: e-mail/senha + Google, uma conta por e-mail, MFA (TOTP) para o `dono` | Google nativo, SDK para web e mobile. Grátis até 50 mil usuários ativos por mês. A API valida o ID token; o papel vem da tabela `membros` |
+| Login | **Identity Platform**: e-mail/senha + Google, uma conta por e-mail | Google nativo, SDK para web e mobile. Grátis até 50 mil usuários ativos por mês. A API valida o ID token; o papel vem da tabela `membros` |
 | Google Agenda | "Conectar agenda" em Configurações, OAuth separado do login, no mesmo projeto. Refresh token cifrado com **Cloud KMS** | O token do login não serve para chamar a agenda. A `fila_saida` alimenta o **Cloud Tasks**, que tenta de novo sozinho se o Google falhar |
 | Segredos | Secret Manager | Nada de segredo em variável fixa nem no repositório. Inclui, na Fase 8, o certificado A1 da NFS-e |
 | Arquivos (Fase 8) | Cloud Storage privado, uma pasta por consultório, links assinados de curta duração | Anexos, documentos emitidos, XML/PDF de notas fiscais, comprovantes |
@@ -480,13 +480,17 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 
 **Fase 6.3 — Login de verdade** (local, emulador do Firebase Auth)
 
-- [ ] Trocar o mock pelo Identity Platform: e-mail/senha e Google, uma conta por e-mail
-- [ ] API valida o ID token e busca o papel em `membros`; quem não é membro vê "sem acesso"
-- [ ] MFA (TOTP) obrigatório para o `dono`; bloqueio por inatividade
-- [ ] Preferências por usuário no servidor (tema, paleta, fusos, modo discreto, moeda de exibição), valendo no web e no celular
-- [ ] Convites por e-mail
-- [ ] Sai a guarda de loopback + `x-consultorio`; entram token obrigatório e limite de tentativas
-- [ ] Atualizar `CLAUDE.md` (regras de loopback e de acesso)
+- [x] Identity Platform no lugar do mock: e-mail/senha e Google. O app local continua abrindo direto; o login liga com `FIREBASE_PROJETO` (`pnpm dev:login` roda com o emulador)
+- [ ] Conferir o botão do Google e o e-mail de "Esqueci a senha" num projeto de verdade (`consultorio-stg`, na 6.4), com "uma conta por e-mail" ligado
+- [x] API valida o ID token e busca o papel em `membros`; quem não é membro vê "sem acesso"
+- [x] Bloqueio por inatividade (30 min) e sessão de no máximo 12 h. O app autenticador (TOTP) saiu do plano em 24 dez 2026
+- [x] Papéis valendo: só o `dono` convida, remove pessoas, exclui pacientes e vê o registro de acesso; `suporte` só consulta e não lê notas
+- [x] Preferências por usuário no servidor (tema, paleta, fusos, modo discreto, moeda de exibição), valendo no web e no celular
+- [x] Convites por link (7 dias, uma vez, só para o e-mail convidado). O primeiro dono entra com `pnpm convidar` e assume o usuário local, com o histórico
+- [ ] Mandar o convite por e-mail automaticamente (falta escolher o serviço de envio); por ora, quem convida copia o link
+- [x] Com login: token obrigatório e limite de tentativas no lugar da guarda de loopback + `x-consultorio`, que continua na versão local
+- [ ] Exportar o consultório (`.cofre`) baixando pelo navegador: com login de verdade, o backup em pasta fica desligado, porque leva o banco inteiro
+- [x] Atualizar `CLAUDE.md` (regras de loopback e de acesso)
 
 **Fase 6.4 — GCP e homologação**
 

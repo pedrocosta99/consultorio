@@ -11,3 +11,4 @@ export * from "./agenda";
 export * from "./cambio";
 export * from "./acesso";
 export * from "./google";
+export * from "./preferencias";

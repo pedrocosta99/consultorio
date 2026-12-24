@@ -105,7 +105,7 @@ function MenuConta() {
 }
 
 export function AppShell() {
-  const { estado } = useSessao();
+  const { estado, erro, naNuvem } = useSessao();
   const [menuAberto, setMenuAberto] = useState(false);
   const [buscaAberta, setBuscaAberta] = useState(false);
   const local = useLocation();
@@ -126,6 +126,18 @@ export function AppShell() {
   // Quem saiu (ou abriu com ?mock=deslogado) vai para a tela de entrar.
   if (estado === "saiu") return <Navigate to="/entrar" replace />;
 
+  if (estado === "erro") {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
+        <h1 className="font-serif text-2xl font-medium">Não foi possível abrir</h1>
+        <p className="max-w-sm text-sm text-muted-foreground" role="alert">
+          {erro}
+        </p>
+        <Button onClick={() => window.location.reload()}>Tentar de novo</Button>
+      </main>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh">
       {/* Sidebar fixa (desktop) */}
@@ -133,7 +145,7 @@ export function AppShell() {
         <div className="sticky top-0 flex h-dvh flex-col gap-6 px-3 py-5">
           <Marca />
           <ListaNav />
-          <p className="mt-auto px-3 text-xs text-muted-foreground">Dados só neste computador</p>
+          <p className="mt-auto px-3 text-xs text-muted-foreground">{naNuvem ? "" : "Dados só neste computador"}</p>
         </div>
       </aside>
 

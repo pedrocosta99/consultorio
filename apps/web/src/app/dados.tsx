@@ -38,6 +38,7 @@ import { PAGINADOS, RECURSOS, recursosAfetados, type Listas } from "@/lib/recurs
 
 export { recursosAfetados };
 import { useAvisos } from "./avisos";
+import { useClinico, useSessao } from "./sessao";
 import { usePreferencias } from "./preferencias";
 
 type ModoMock = "normal" | "vazio" | "carregando";
@@ -111,13 +112,16 @@ function DadosInterno({ children }: { children: ReactNode }) {
   const { avisarErro } = useAvisos();
   const [modo] = useState(lerModoMock);
   const qc = useQueryClient();
-  const ativo = modo !== "carregando";
+  const { estado } = useSessao();
+  const clinico = useClinico();
+  const ativo = modo !== "carregando" && estado === "entrou";
 
   const config = useQuery({ queryKey: ["configuracoes"], queryFn: () => api<Configuracoes>("GET", "/configuracoes"), enabled: ativo });
   const listas = useQueries({
     queries: RECURSOS.map((r) => ({
       queryKey: [r],
-      queryFn: () => (modo === "vazio" ? Promise.resolve([]) : PAGINADOS.has(r) ? apiTodas<unknown>(`/${r}`) : api<unknown[]>("GET", `/${r}`)),
+      // Notas são recusadas a quem não atende.
+      queryFn: () => (modo === "vazio" || (r === "notas" && !clinico) ? Promise.resolve([]) : PAGINADOS.has(r) ? apiTodas<unknown>(`/${r}`) : api<unknown[]>("GET", `/${r}`)),
       enabled: ativo,
     })),
   });

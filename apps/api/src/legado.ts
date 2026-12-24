@@ -60,6 +60,9 @@ export function lerArquivoSqlite(arquivo: string): Despejo {
   });
 }
 
+/** Tabelas criadas depois da troca para o Postgres (login, Fase 6.3). */
+const SO_NO_POSTGRES = new Set<NomeTabela>(["convites", "preferencias"]);
+
 function ler(copia: string): Despejo {
   let sqlite: Database.Database | undefined;
   try {
@@ -71,6 +74,7 @@ function ler(copia: string): Despejo {
     migrate(drizzle(sqlite), { migrationsFolder: PASTA_MIGRACOES });
     const tabelas: Despejo["tabelas"] = {};
     for (const [nome, tabela] of Object.entries(TABELAS) as [NomeTabela, PgTable][]) {
+      if (SO_NO_POSTGRES.has(nome)) continue;
       const linhas = sqlite.prepare(`select * from "${nome}" order by rowid`).all() as Record<string, unknown>[];
       tabelas[nome] = linhas.map((l) => converter(tabela, l));
     }

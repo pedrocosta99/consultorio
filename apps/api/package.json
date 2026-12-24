@@ -6,7 +6,8 @@
     "dev": "tsx watch src/index.ts",
     "openapi": "tsx src/openapi.ts",
     "importar": "tsx src/importar.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "convidar": "tsx src/convidar.ts"
   },
   "dependencies": {
     "@consultorio/shared": "workspace:*",
@@ -15,6 +16,7 @@
     "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@13.0.3",
     "drizzle-orm": "^0.45.4",
     "hono": "^4.13.18",
+    "jose": "^6.3.1",
     "pdf-lib": "^1.17.1",
     "pg": "8.23.1",
     "zod": "4.6.7"

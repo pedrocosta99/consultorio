@@ -13,7 +13,11 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:visual": "pnpm --filter @consultorio/web test:visual",
-    "test:visual:update": "pnpm --filter @consultorio/web test:visual --update-snapshots=all"
+    "test:visual:update": "pnpm --filter @consultorio/web test:visual --update-snapshots=all",
+    "convidar": "pnpm --filter @consultorio/api convidar",
+    "emulador": "node scripts/emulador.mjs",
+    "dev:login": "FIREBASE_PROJETO=demo-consultorio FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 node scripts/emulador.mjs pnpm dev",
+    "test:login": "pnpm --filter @consultorio/web test:login"
   },
   "devDependencies": {
     "concurrently": "^10.0.6",

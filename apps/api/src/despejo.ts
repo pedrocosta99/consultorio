@@ -19,6 +19,8 @@ export const TABELAS = {
   consultorios: t.consultorios,
   usuarios: t.usuarios,
   membros: t.membros,
+  convites: t.convites,
+  preferencias: t.preferencias,
   configuracoes: t.configuracoes,
   contas: t.contas,
   pacientes: t.pacientes,

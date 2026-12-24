@@ -1,74 +1,21 @@
 /**
- * Sessão de quem está usando o app.
+ * Sessão de quem está usando o app. O servidor diz como se entra (`GET /acesso`):
  *
- * Por enquanto o login é SIMULADO (Fase 6.1): a versão local abre direto, já logada
- * como o dono (regra do CLAUDE.md). As telas de acesso existem para serem revisadas e
- * testadas; na Fase 6.3 o `provedorSimulado` dá lugar ao Firebase Auth (Identity
- * Platform), sem mudar as telas.
- *
- *   ?mock=deslogado  → abre na tela de entrar
- *
- * Na simulação, qualquer e-mail e senha entram; e-mail com "mfa" pede o código do
- * autenticador; com "semacesso" cai na tela "sem acesso".
+ *   local  → abre direto, como o dono; `?mock=deslogado` mostra as telas de acesso
+ *   login  → Identity Platform (Firebase Auth), ou o emulador no desenvolvimento
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { SessaoUsuario } from "@consultorio/shared";
-import { api } from "@/lib/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { podeLerClinico, type ModoAcesso, type PreferenciasParciais, type SessaoUsuario } from "@consultorio/shared";
+import { api, aoRecusar } from "@/lib/api";
+import { vigiarInatividade } from "@/lib/inatividade";
+import { usePreferencias } from "./preferencias";
+import type { ProvedorAcesso } from "./provedorAcesso";
+import { provedorSimulado } from "./provedorSimulado";
 
-export type ResultadoEntrada = { tipo: "entrou" } | { tipo: "codigo" } | { tipo: "sem_acesso"; email: string };
+export type { ResultadoEntrada } from "./provedorAcesso";
+export type MotivoSaida = "inatividade" | "vencida";
 
-export interface ProvedorAcesso {
-  /** Sessão atual, ou null se ninguém entrou. */
-  atual(): Promise<SessaoUsuario | null>;
-  entrarComGoogle(): Promise<ResultadoEntrada>;
-  entrarComSenha(email: string, senha: string): Promise<ResultadoEntrada>;
-  /** Segundo fator (app autenticador). */
-  confirmarCodigo(codigo: string): Promise<ResultadoEntrada>;
-  /** Manda o link de nova senha (a resposta não diz se a conta existe). */
-  enviarRecuperacao(email: string): Promise<void>;
-  aceitarConvite(token: string, dados: { nome: string; senha: string } | "google"): Promise<ResultadoEntrada>;
-  sair(): Promise<void>;
-}
-
-const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-function provedorSimulado(): ProvedorAcesso {
-  let logado = new URLSearchParams(window.location.search).get("mock") !== "deslogado";
-  const entrar = async (): Promise<ResultadoEntrada> => {
-    logado = true;
-    return { tipo: "entrou" };
-  };
-  return {
-    atual: async () => (logado ? api<SessaoUsuario>("GET", "/sessao") : null),
-    entrarComGoogle: async () => {
-      await espera(300);
-      return entrar();
-    },
-    entrarComSenha: async (email) => {
-      await espera(300);
-      if (email.includes("semacesso")) return { tipo: "sem_acesso", email };
-      if (email.includes("mfa")) return { tipo: "codigo" };
-      return entrar();
-    },
-    confirmarCodigo: async (codigo) => {
-      await espera(200);
-      if (!/^\d{6}$/.test(codigo)) throw new Error("O código tem 6 números.");
-      return entrar();
-    },
-    enviarRecuperacao: async () => {
-      await espera(300);
-    },
-    aceitarConvite: async () => {
-      await espera(300);
-      return entrar();
-    },
-    sair: async () => {
-      logado = false;
-    },
-  };
-}
-
-type Estado = "carregando" | "entrou" | "saiu";
+type Estado = "carregando" | "entrou" | "saiu" | "erro";
 
 interface Ctx {
   estado: Estado;
@@ -76,44 +23,122 @@ interface Ctx {
   provedor: ProvedorAcesso;
   /** Relê a sessão depois de entrar. */
   atualizar: () => Promise<void>;
-  sair: () => Promise<void>;
-  /** Login de verdade (Fase 6.3) ou simulado. */
+  sair: (motivo?: MotivoSaida) => Promise<void>;
+  /** Versão local, sem login. */
   simulado: boolean;
+  /** Fora desta máquina: sem backup em pasta nem dados fictícios. */
+  naNuvem: boolean;
+  /** Mensagem quando não deu para falar com o servidor (estado "erro"). */
+  erro: string | null;
 }
 
 const SessaoCtx = createContext<Ctx | null>(null);
 
 export function SessaoProvider({ children }: { children: ReactNode }) {
-  const [provedor] = useState(provedorSimulado);
+  const [provedor, setProvedor] = useState<ProvedorAcesso>(provedorSimulado);
+  const [modo, setModo] = useState<ModoAcesso | null>(null);
   const [sessao, setSessao] = useState<SessaoUsuario | null>(null);
   const [estado, setEstado] = useState<Estado>("carregando");
+  const [erro, setErro] = useState<string | null>(null);
+  const atualRef = useRef<{ provedor: ProvedorAcesso; modo: ModoAcesso } | null>(null);
+  const comLogin = modo?.modo === "login";
+
+  const sair = useCallback(async (motivo?: MotivoSaida) => {
+    const a = atualRef.current;
+    await a?.provedor.sair();
+    // Com login, recarrega a página: nada do que estava aberto fica na memória.
+    if (a?.modo.modo === "login") return window.location.replace(`/entrar${motivo ? `?motivo=${motivo}` : ""}`);
+    setSessao(null);
+    setEstado("saiu");
+  }, []);
 
   const atualizar = useCallback(async () => {
     try {
-      const s = await provedor.atual();
+      if (!atualRef.current) {
+        const m = await api<ModoAcesso>("GET", "/acesso");
+        const p = m.modo === "login" ? (await import("./provedorFirebase")).provedorFirebase(m, () => void sair()) : provedor;
+        // O StrictMode chama duas vezes no desenvolvimento: vale o primeiro.
+        atualRef.current ??= { provedor: p, modo: m };
+        setProvedor(atualRef.current.provedor);
+        setModo(m);
+      }
+      const s = await atualRef.current.provedor.atual();
       setSessao(s);
       setEstado(s ? "entrou" : "saiu");
-    } catch {
-      setEstado("saiu");
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível abrir o app.");
+      setEstado("erro");
     }
-  }, [provedor]);
+  }, [provedor, sair]);
 
+  const iniciado = useRef(false);
   useEffect(() => {
+    if (iniciado.current) return;
+    iniciado.current = true;
     void atualizar();
   }, [atualizar]);
 
-  const sair = useCallback(async () => {
-    await provedor.sair();
-    setSessao(null);
-    setEstado("saiu");
-  }, [provedor]);
+  useEffect(() => {
+    if (!comLogin || estado !== "entrou") return;
+    aoRecusar(() => void sair("vencida"));
+    const parar = vigiarInatividade(() => void sair("inatividade"));
+    return () => {
+      aoRecusar(null);
+      parar();
+    };
+  }, [comLogin, estado, sair]);
 
-  const valor = useMemo<Ctx>(() => ({ estado, sessao, provedor, atualizar, sair, simulado: true }), [estado, sessao, provedor, atualizar, sair]);
-  return <SessaoCtx.Provider value={valor}>{children}</SessaoCtx.Provider>;
+  const valor = useMemo<Ctx>(
+    () => ({ estado, sessao, provedor, atualizar, sair, simulado: !comLogin, naNuvem: modo?.modo === "login" && !modo.emulador, erro }),
+    [estado, sessao, provedor, atualizar, sair, comLogin, modo, erro],
+  );
+  return (
+    <SessaoCtx.Provider value={valor}>
+      {comLogin && estado === "entrou" && <PreferenciasNoServidor />}
+      {children}
+    </SessaoCtx.Provider>
+  );
+}
+
+/** Com login, as preferências acompanham a pessoa: vêm do servidor e cada mudança vai para lá. */
+function PreferenciasNoServidor() {
+  const { aplicar, aoMudar } = usePreferencias();
+  useEffect(() => {
+    let vivo = true;
+    let pendente: PreferenciasParciais = {};
+    let t: number | undefined;
+    const enviar = () => {
+      const p = pendente;
+      pendente = {};
+      // Se falhar, a preferência continua valendo neste navegador.
+      if (Object.keys(p).length) api("PATCH", "/preferencias", p).catch(() => {});
+    };
+    aoMudar((p) => {
+      pendente = { ...pendente, ...p };
+      window.clearTimeout(t);
+      t = window.setTimeout(enviar, 400);
+    });
+    api<PreferenciasParciais>("GET", "/preferencias")
+      .then((p) => vivo && aplicar({ ...p, ...pendente }))
+      .catch(() => {});
+    return () => {
+      vivo = false;
+      aoMudar(null);
+      window.clearTimeout(t);
+      enviar();
+    };
+  }, [aplicar, aoMudar]);
+  return null;
 }
 
 export function useSessao(): Ctx {
   const c = useContext(SessaoCtx);
   if (!c) throw new Error("useSessao fora do SessaoProvider");
   return c;
+}
+
+/** Notas e prontuário: só quem atende. */
+export function useClinico(): boolean {
+  const { sessao } = useSessao();
+  return !sessao || podeLerClinico(sessao.papel);
 }

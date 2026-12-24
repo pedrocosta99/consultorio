@@ -32,6 +32,7 @@ import {
   type NotaEntrada,
   type Pagina,
   type Acesso,
+  type CodigoAcesso,
   type Configuracoes,
   type ResultadoBusca,
   type PacienteEntrada,
@@ -65,8 +66,10 @@ import { diaDaSemanaIso, gerarVagas, moverVagaDaGrade, somarDias } from "./domin
 
 export class ErroDominio extends Error {
   constructor(
-    public status: 400 | 403 | 404 | 409 | 503,
+    public status: 400 | 401 | 403 | 404 | 409 | 429 | 503,
     mensagem: string,
+    /** Nas recusas de acesso: o que a tela deve fazer. */
+    public codigo?: CodigoAcesso,
   ) {
     super(mensagem);
   }
@@ -277,9 +280,10 @@ export async function registrarAcesso(db: Db, ctx: Contexto, acao: AcaoAcesso, p
 /** Últimos acessos do consultório, mais recentes primeiro. */
 export async function listarAcessos(db: Db, consultorioId: string, limite = 200): Promise<Acesso[]> {
   return await db
-    .select({ em: t.acessos.em, acao: t.acessos.acao, pacienteId: t.acessos.pacienteId, usuario: t.usuarios.nome })
+    .select({ em: t.acessos.em, acao: t.acessos.acao, pacienteId: t.acessos.pacienteId, usuario: sql<string>`coalesce(${t.usuarios.nome}, 'Pessoa removida')` })
     .from(t.acessos)
-    .innerJoin(t.usuarios, eq(t.usuarios.id, t.acessos.usuarioId))
+    // Quem saiu do consultório deixa de aparecer em usuarios (RLS), mas o registro continua.
+    .leftJoin(t.usuarios, eq(t.usuarios.id, t.acessos.usuarioId))
     .where(eq(t.acessos.consultorioId, consultorioId))
     .orderBy(desc(t.acessos.em), desc(t.acessos.id))
     .limit(limite);
@@ -293,7 +297,7 @@ export const USUARIO_LOCAL = "u_local";
 
 /**
  * Contexto da versão local: o usuário fixo, no seu consultório, com o papel que ele
- * tem lá. Com o login (Fase 6.3), o usuário vem do token.
+ * tem lá. Com login, quem define o contexto é `acesso.ts`, pelo token.
  */
 export async function contextoLocal(db: Db): Promise<Contexto> {
   const m = (await db.select().from(t.membros).where(eq(t.membros.usuarioId, USUARIO_LOCAL)))[0];

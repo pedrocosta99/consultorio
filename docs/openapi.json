@@ -7,11 +7,122 @@
   },
   "security": [
     {
+      "token": []
+    },
+    {
       "cabecalho": []
     }
   ],
   "components": {
     "schemas": {
+      "ModoAcesso": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "modo": {
+                "type": "string",
+                "enum": [
+                  "local"
+                ]
+              }
+            },
+            "required": [
+              "modo"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "modo": {
+                "type": "string",
+                "enum": [
+                  "login"
+                ]
+              },
+              "projeto": {
+                "type": "string"
+              },
+              "chave": {
+                "type": "string"
+              },
+              "dominio": {
+                "type": "string"
+              },
+              "emulador": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "modo",
+              "projeto",
+              "chave",
+              "dominio",
+              "emulador"
+            ]
+          }
+        ]
+      },
+      "Erro": {
+        "type": "object",
+        "properties": {
+          "erro": {
+            "type": "string"
+          },
+          "codigo": {
+            "type": "string",
+            "enum": [
+              "entrar",
+              "sem_acesso"
+            ],
+            "description": "Nas recusas de acesso: entrar de novo ou conta sem consultório"
+          }
+        },
+        "required": [
+          "erro"
+        ]
+      },
+      "ConviteAberto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "consultorio": {
+            "type": "string"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "dono",
+              "profissional",
+              "suporte"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "consultorio",
+          "papel"
+        ]
+      },
+      "Feito": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
       "Configuracoes": {
         "type": "object",
         "properties": {
@@ -96,17 +207,6 @@
             "fim"
           ]
         }
-      },
-      "Erro": {
-        "type": "object",
-        "properties": {
-          "erro": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "erro"
-        ]
       },
       "Paciente": {
         "type": "object",
@@ -763,20 +863,6 @@
           "papel"
         ]
       },
-      "Feito": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean",
-            "enum": [
-              true
-            ]
-          }
-        },
-        "required": [
-          "ok"
-        ]
-      },
       "ResultadoBusca": {
         "type": "object",
         "properties": {
@@ -840,6 +926,142 @@
           "usuario"
         ]
       },
+      "Membro": {
+        "type": "object",
+        "properties": {
+          "usuarioId": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "dono",
+              "profissional",
+              "suporte"
+            ]
+          },
+          "voce": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "usuarioId",
+          "nome",
+          "email",
+          "papel",
+          "voce"
+        ]
+      },
+      "Convite": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "papel": {
+            "type": "string",
+            "enum": [
+              "dono",
+              "profissional",
+              "suporte"
+            ]
+          },
+          "expiraEm": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "criadoEm": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "papel",
+          "expiraEm",
+          "criadoEm"
+        ]
+      },
+      "Preferencias": {
+        "type": "object",
+        "properties": {
+          "tema": {
+            "type": "string",
+            "enum": [
+              "claro",
+              "escuro",
+              "sistema"
+            ]
+          },
+          "fusoPrincipal": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "fusoSecundario": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "modoDiscreto": {
+            "type": "boolean"
+          },
+          "paleta": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "corPersonalizada": {
+            "type": "object",
+            "properties": {
+              "matiz": {
+                "type": "number"
+              },
+              "croma": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "matiz",
+              "croma"
+            ]
+          },
+          "tamanhoTexto": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "grande",
+              "maior"
+            ]
+          },
+          "moedaExibicao": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "separada"
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/Moeda"
+              }
+            ]
+          }
+        }
+      },
       "EstadoGoogleAgenda": {
         "type": "object",
         "properties": {
@@ -892,34 +1114,51 @@
     },
     "parameters": {},
     "securitySchemes": {
+      "token": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "ID token do Firebase Auth"
+      },
       "cabecalho": {
         "type": "apiKey",
         "in": "header",
         "name": "x-consultorio",
-        "description": "Sempre \"1\""
+        "description": "Versão local, sem login: sempre \"1\""
       }
     }
   },
   "paths": {
-    "/api/configuracoes": {
+    "/api/acesso": {
       "get": {
         "tags": [
-          "Configurações"
+          "Conta"
         ],
-        "summary": "Configurações e relógio do servidor",
+        "summary": "Como entrar neste servidor",
+        "security": [],
         "responses": {
           "200": {
             "description": "OK",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Configuracoes"
+                  "$ref": "#/components/schemas/ModoAcesso"
                 }
               }
             }
           },
           "400": {
             "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
             "content": {
               "application/json": {
                 "schema": {
@@ -950,6 +1189,361 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/convites/abrir": {
+      "post": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Dados do convite do link",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConviteAberto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/convites/aceitar": {
+      "post": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Entra no consultório com a conta atual",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 100
+                  },
+                  "nome": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                },
+                "required": [
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feito"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/configuracoes": {
+      "get": {
+        "tags": [
+          "Configurações"
+        ],
+        "summary": "Configurações e relógio do servidor",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Configuracoes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1011,6 +1605,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1033,6 +1637,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1173,6 +1787,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1195,6 +1819,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1256,6 +1890,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1278,6 +1922,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1410,6 +2064,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1432,6 +2096,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1537,6 +2211,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1559,6 +2243,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1673,6 +2367,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1695,6 +2399,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1831,6 +2545,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1853,6 +2577,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -1967,6 +2701,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -1989,6 +2733,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2129,6 +2883,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2151,6 +2915,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2212,6 +2986,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2234,6 +3018,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2349,6 +3143,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2371,6 +3175,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2432,6 +3246,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2454,6 +3278,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2534,6 +3368,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2556,6 +3400,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2617,6 +3471,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2639,6 +3503,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2769,6 +3643,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2791,6 +3675,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2852,6 +3746,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -2874,6 +3778,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -2996,6 +3910,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3018,6 +3942,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3079,6 +4013,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3101,6 +4045,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3189,6 +4143,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3211,6 +4175,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3269,6 +4243,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3291,6 +4275,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3349,6 +4343,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3371,6 +4375,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3524,6 +4538,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3546,6 +4570,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3650,6 +4684,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3672,6 +4716,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3782,6 +4836,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3804,6 +4868,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -3933,6 +5007,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -3955,6 +5039,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4022,6 +5116,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4044,6 +5148,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4113,6 +5227,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4135,6 +5259,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4204,6 +5338,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4226,6 +5370,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4385,6 +5539,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4407,6 +5571,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4495,6 +5669,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4517,6 +5701,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4612,6 +5806,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4634,6 +5838,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4703,6 +5917,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4725,6 +5949,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4794,6 +6028,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4816,6 +6060,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -4957,6 +6211,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -4979,6 +6243,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5046,6 +6320,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5068,6 +6352,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5152,6 +6446,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5174,6 +6478,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5246,6 +6560,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5268,6 +6592,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5352,6 +6686,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5374,6 +6718,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5433,6 +6787,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5455,6 +6819,801 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/membros": {
+      "get": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Quem faz parte do consultório",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Membro"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/membros/{id}": {
+      "delete": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Tira alguém do consultório",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feito"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/convites": {
+      "get": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Convites que ainda valem",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Convite"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Convida alguém. O `token` do link só aparece nesta resposta",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "papel": {
+                    "type": "string",
+                    "enum": [
+                      "dono",
+                      "profissional",
+                      "suporte"
+                    ]
+                  }
+                },
+                "required": [
+                  "email",
+                  "papel"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "expiraEm": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "id",
+                    "token",
+                    "expiraEm"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/convites/{id}": {
+      "delete": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Cancela um convite",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feito"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/preferencias": {
+      "get": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Aparência e fusos salvos",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferencias"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Erro interno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Banco fora do ar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Conta"
+        ],
+        "summary": "Salva só os campos enviados",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferencias"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feito"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sem permissão",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5534,6 +7693,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5556,6 +7725,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5624,6 +7803,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5646,6 +7835,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5714,6 +7913,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5736,6 +7945,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5817,6 +8036,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5839,6 +8068,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -5912,6 +8151,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -5934,6 +8183,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6055,6 +8314,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6077,6 +8346,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6144,6 +8423,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6166,6 +8455,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6258,6 +8557,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6280,6 +8589,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6423,6 +8742,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6445,6 +8774,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6542,6 +8881,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6564,6 +8913,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6622,6 +8981,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6644,6 +9013,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6723,6 +9102,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6745,6 +9134,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6818,6 +9217,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6840,6 +9249,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6898,6 +9317,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -6920,6 +9349,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -6997,6 +9436,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -7019,6 +9468,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -7108,6 +9567,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -7130,6 +9599,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -7250,6 +9729,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -7272,6 +9761,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -7369,6 +9868,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -7391,6 +9900,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {
@@ -7494,6 +10013,16 @@
               }
             }
           },
+          "401": {
+            "description": "Sem login, ou login vencido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
           "403": {
             "description": "Sem permissão",
             "content": {
@@ -7516,6 +10045,16 @@
           },
           "409": {
             "description": "Conflito com o estado atual",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Muitas tentativas",
             "content": {
               "application/json": {
                 "schema": {

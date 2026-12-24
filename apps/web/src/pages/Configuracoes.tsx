@@ -6,8 +6,10 @@ import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { usePreferencias, type TamanhoTexto, type Tema } from "@/app/preferencias";
 import { useDados } from "@/app/dados";
+import { useSessao } from "@/app/sessao";
 import { CabecalhoPagina } from "@/components/comuns";
 import { SeletorPaleta } from "@/components/SeletorPaleta";
+import { SecaoPessoas } from "@/components/formularios/SecaoPessoas";
 import { SecaoMensagens } from "@/components/formularios/SecaoMensagens";
 import { SecaoGoogleAgenda } from "@/components/formularios/SecaoGoogleAgenda";
 import { SecaoBackup, SecaoContas, SecaoFeriados, SecaoFicticios, SecaoHorarioAtendimento, SecaoConta, SecaoMoedas, SecaoRegistroAcesso } from "@/components/formularios/SecoesConfiguracao";
@@ -41,17 +43,19 @@ function Linha({ id, titulo, descricao, children }: { id: string; titulo: string
 
 export function PaginaConfiguracoes() {
   const prefs = usePreferencias();
+  const { simulado } = useSessao();
   const { pacientes, nomeExibicao } = useDados();
   const agora = new Date();
   const exemplo = pacientes.find((p) => p.status === "ativo");
 
   return (
     <>
-      <CabecalhoPagina titulo="Configurações" descricao="Aparência e fusos ficam neste navegador; feriados e contas ficam no banco." />
+      <CabecalhoPagina titulo="Configurações" descricao={simulado ? "Aparência e fusos ficam neste navegador; feriados e contas ficam no banco." : "Aparência e fusos acompanham a sua conta; o resto vale para todo o consultório."} />
 
       <div className="grid max-w-3xl grid-cols-1 gap-4">
         <SecaoFicticios />
         <SecaoConta />
+        <SecaoPessoas />
         <Card>
           <CardHeader className="border-b">
             <CardTitle className="font-serif text-lg font-medium">Aparência</CardTitle>

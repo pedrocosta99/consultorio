@@ -15,6 +15,13 @@
       "when": 1798135371745,
       "tag": "0001_seguranca_busca_e_fila",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798154140456,
+      "tag": "0002_login",
+      "breakpoints": true
     }
   ]
 }

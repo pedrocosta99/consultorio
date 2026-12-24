@@ -7,7 +7,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p .",
-    "test:visual": "playwright test"
+    "test:visual": "playwright test",
+    "test:login": "playwright test -c playwright.login.config.ts"
   },
   "dependencies": {
     "@consultorio/shared": "workspace:*",
@@ -20,6 +21,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
+    "firebase": "^13.5.0",
     "lucide-react": "^1.61.0",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",

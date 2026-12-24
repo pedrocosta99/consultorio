@@ -21,6 +21,8 @@ docs/PLANO.md      plano do produto
 
 - `pnpm db:subir` sobe o Postgres local (`compose.yaml`, só em 127.0.0.1:5433); `pnpm dev` sobe API + web juntos. Outro banco: `DATABASE_URL` (`postgres://…`, `pglite:<pasta>` ou `pglite:memoria`). `CONSULTORIO_AGORA` fixa o relógio da API (testes).
 - Migrações: edite `apps/api/src/db/schema.ts` e rode `pnpm --filter @consultorio/api exec drizzle-kit generate --name <nome>`. SQL à mão (busca, triggers, permissões): `--custom`. Tabela nova: `consultorioId: doConsultorio()`, `isolado()`, `GRANT` para `consultorio_app` e entrada em `TABELAS` (`despejo.ts`); `isolamento.test.ts` cobra RLS e backup. `drizzle-sqlite/` é o esquema antigo congelado, só para importar.
+- `pnpm dev:login` sobe tudo com login, no emulador do Firebase (contas em `data/emulador`). `pnpm convidar <e-mail> [papel]` cria o link do primeiro acesso.
+- `pnpm test:login` testa o login de ponta a ponta com o emulador (portas próprias, banco descartável).
 - `pnpm importar <arquivo> [--substituir]` traz um `.db` (SQLite antigo), `.cofre` ou `.json.gz` para o Postgres.
 - Variáveis da API em `apps/api/src/infra/config.ts`. Fora do container, `HOST` só aceita loopback.
 - Docker: `docker compose --profile app up --build` roda a imagem do app com o Postgres (publique só em 127.0.0.1).
@@ -62,7 +64,7 @@ docs/PLANO.md      plano do produto
 
 ## Sigilo (LGPD: notas clínicas são dado sensível)
 
-> **Nuvem (Fase 6 do `PLANO.md`):** o app vai para o Google Cloud (Cloud Run, Cloud SQL PostgreSQL, Identity Platform). Até a Fase 6.3 (login de verdade) terminar, as regras abaixo valem como estão. Na 6.1 entra uma tela de login **mockada**: o app local continua abrindo direto, logado como `dono`, e o login só aparece com `?mock=deslogado`. Na 6.3, as regras de loopback, `x-consultorio` e "sem tela de acesso" são substituídas; atualize esta seção nessa hora.
+> **Dois modos.** Sem `FIREBASE_PROJETO`, é a **versão local**: abre direto, como o `dono`, e só atende o loopback. Com `FIREBASE_PROJETO`, o **login** é obrigatório (Identity Platform). Decisões do usuário: o app local continua sem tela de acesso (6 nov 2026) e não há app autenticador/TOTP (24 dez 2026). Não reintroduza sem pedido.
 
 - Servidores escutam **apenas em 127.0.0.1**. Nunca `0.0.0.0`.
 - Nada de dados reais em mocks, seeds, testes, logs ou screenshots. Os mocks são fictícios.
@@ -70,8 +72,16 @@ docs/PLANO.md      plano do produto
 - Bancos (`*.db`), snapshots, backups `.cofre`, `.env*` e `data/` ficam fora do git (ver `.gitignore`).
 - Modo discreto (preferência) troca nomes por iniciais/pseudônimo em toda a interface. Use sempre `nomeExibicao()` do `useDados()` para mostrar o nome de um paciente.
 - Nada sai da máquina sem cifra: backups `.cofre` = AES-256-GCM com senha própria (≥10).
-- **Sem tela de acesso** (decisão do usuário, 6 nov 2026): o app abre direto e o banco em disco (volume `pg` do Docker) fica em claro. A proteção do disco é a do sistema (FileVault). Não reintroduza PIN/login sem pedido.
-- Toda chamada à API exige o cabeçalho `x-consultorio: 1` e Host loopback (barra outros sites e DNS rebinding).
+- Banco local (volume `pg` do Docker) em claro: a proteção do disco é a do sistema (FileVault).
+- Versão local: toda chamada exige o cabeçalho `x-consultorio: 1` e Host loopback (barra outros sites e DNS rebinding).
+
+## Login e papéis
+
+- `apps/api/src/acesso.ts` valida o ID token e lê o papel em `membros` a cada requisição. Funções que recebem `dono` ignoram o RLS: filtre sempre por uid ou pelo hash do convite.
+- Papéis em `exigirPapel()` (`app.ts`): `suporte` só consulta e não lê nada clínico; pessoas, convites, registro de acesso, backup e exclusão de paciente são só do `dono`. Rota nova sensível entra ali.
+- O emulador aceita tokens **sem assinatura**: `lerLogin()` só o permite em loopback, fora do container e com projeto `demo-`. Não afrouxe.
+- Backup em pasta e dados fictícios não existem com login de verdade (`SO_LOCAL`): mexem no banco inteiro.
+- Web: `app/provedorFirebase.ts` (carregado só com login) e `app/provedorSimulado.ts` (versão local). Sair recarrega a página, para nada ficar na memória.
 
 ## Google Agenda (simulado até a Fase 6.6)
 
@@ -91,7 +101,7 @@ docs/PLANO.md      plano do produto
 
 - Playwright fixa o relógio em **2026-11-04 14:30 (Brasília)** e `timezoneId: America/Sao_Paulo`. Os mocks são determinísticos a partir dessa data.
 - `?mock=vazio` e `?mock=carregando` na URL forçam os estados vazio/carregando.
-- `?mock=deslogado` abre na tela de entrar (login simulado; ver `apps/web/src/app/sessao.tsx`). A simulação usa `setTimeout`: nos testes de fluxo, chame `page.clock.resume()`.
+- `?mock=deslogado` abre na tela de entrar (login simulado; ver `apps/web/src/app/provedorSimulado.ts`). A simulação usa `setTimeout`: nos testes de fluxo, chame `page.clock.resume()`.
 
 ## Supply chain
 

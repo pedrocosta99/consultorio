@@ -1,9 +1,11 @@
 /**
  * Telas de acesso: entrar (Google ou e-mail e senha), código do autenticador, esqueci
- * a senha, convite e "sem acesso". O login por trás ainda é simulado (ver app/sessao).
+ * a senha, convite e "sem acesso". Quem faz o login é o provedor
+ * (Firebase, ou simulado na versão local; ver app/sessao).
  */
-import { useState, type FormEvent, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router";
+import type { ConviteAberto } from "@consultorio/shared";
 import { ArrowLeft, KeyRound, Leaf, MailCheck, ShieldCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,11 +57,17 @@ function Erro({ texto }: { texto: string | null }) {
   ) : null;
 }
 
+const MOTIVOS: Record<string, string> = {
+  inatividade: "O app ficou um tempo sem uso e foi bloqueado. Entre de novo para continuar.",
+  vencida: "Sua sessão terminou. Entre de novo para continuar.",
+};
+
 const AVISO_SIMULADO = "Login simulado (versão local): qualquer e-mail e senha entram.";
 
 export function PaginaEntrar() {
   const { estado, provedor, simulado } = useSessao();
   const seguir = useSeguir();
+  const motivo = MOTIVOS[useSearchParams()[0].get("motivo") ?? ""];
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -83,16 +91,19 @@ export function PaginaEntrar() {
   };
 
   return (
-    <TelaAcesso titulo="Entrar" descricao="Use a conta Google ou o e-mail e a senha do consultório." rodape={simulado ? AVISO_SIMULADO : undefined}>
+    <TelaAcesso titulo="Entrar" descricao={motivo ?? "Use a conta Google ou o e-mail e a senha do consultório."} rodape={simulado && estado !== "carregando" ? AVISO_SIMULADO : undefined}>
       <Button
         type="button"
         variant="outline"
         className="w-full gap-2"
         disabled={enviando !== null}
         onClick={async () => {
+          setErro(null);
           setEnviando("google");
           try {
             await seguir(await provedor.entrarComGoogle());
+          } catch (err) {
+            setErro(err instanceof Error ? err.message : "Não foi possível entrar com o Google.");
           } finally {
             setEnviando(null);
           }
@@ -170,6 +181,7 @@ export function PaginaEsqueci() {
   const [email, setEmail] = useState("");
   const [enviado, setEnviado] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   if (enviado) {
     return (
       <TelaAcesso titulo="Confira seu e-mail" icone={<MailCheck className="size-5" aria-hidden />} descricao={`Se houver uma conta com ${email}, mandamos um link para criar uma senha nova. O link vale por 1 hora.`}>
@@ -185,15 +197,22 @@ export function PaginaEsqueci() {
         onSubmit={async (e) => {
           e.preventDefault();
           if (!email.includes("@")) return;
+          setErro(null);
           setEnviando(true);
-          await provedor.enviarRecuperacao(email.trim());
-          setEnviando(false);
-          setEnviado(true);
+          try {
+            await provedor.enviarRecuperacao(email.trim());
+            setEnviado(true);
+          } catch (err) {
+            setErro(err instanceof Error ? err.message : "Não foi possível mandar o link.");
+          } finally {
+            setEnviando(false);
+          }
         }}
         className="flex flex-col gap-4"
         noValidate
       >
         <Campo rotulo="E-mail">{(id) => <Input id={id} type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />}</Campo>
+        <Erro texto={erro} />
         <Button type="submit" disabled={enviando || !email.includes("@")}>
           {enviando ? "Enviando…" : "Mandar link"}
         </Button>
@@ -207,27 +226,63 @@ export function PaginaEsqueci() {
 
 export function PaginaConvite() {
   const { token = "" } = useParams();
-  const { provedor } = useSessao();
+  const { provedor, estado } = useSessao();
+  // Só uma consulta: depois do aceite, o convite já não vale.
+  const pronto = estado !== "carregando";
+  const [convite, setConvite] = useState<ConviteAberto | null>(null);
+  const [invalido, setInvalido] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
   const seguir = useSeguir();
   const [nome, setNome] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    if (!pronto) return;
+    provedor.abrirConvite(token).then(setConvite, (e: unknown) => setInvalido(e instanceof Error ? e.message : "Não foi possível abrir o convite."));
+  }, [provedor, pronto, token]);
+  const aceitar = async (dados: Parameters<typeof provedor.aceitarConvite>[1]) => {
+    setErro(null);
+    setEnviando(true);
+    try {
+      await seguir(await provedor.aceitarConvite(token, dados));
+    } catch (err) {
+      setErro(err instanceof Error ? err.message : "Não foi possível aceitar o convite.");
+    } finally {
+      setEnviando(false);
+    }
+  };
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     setErro(null);
     if (!nome.trim()) return setErro("Como você quer ser chamada(o)?");
     if (senha.length < 10) return setErro("A senha precisa de pelo menos 10 caracteres.");
     if (senha !== confirmacao) return setErro("As senhas não são iguais.");
-    try {
-      await seguir(await provedor.aceitarConvite(token, { nome: nome.trim(), senha }));
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : "Não foi possível aceitar o convite.");
-    }
+    await aceitar({ nome: nome.trim(), senha });
   };
+  if (invalido) {
+    return (
+      <TelaAcesso titulo="Convite" icone={<UserX className="size-5" aria-hidden />} descricao={invalido}>
+        <Button asChild variant="outline">
+          <Link to="/entrar">Ir para entrar</Link>
+        </Button>
+      </TelaAcesso>
+    );
+  }
   return (
-    <TelaAcesso titulo="Você foi convidada(o)" descricao="Crie seu acesso ao consultório. Depois, no primeiro acesso, você configura o app autenticador.">
-      <Button type="button" variant="outline" className="w-full gap-2" onClick={async () => seguir(await provedor.aceitarConvite(token, "google"))}>
+    <TelaAcesso
+      titulo="Você foi convidada(o)"
+      descricao={
+        convite ? (
+          <>
+            Crie seu acesso a <strong className="font-medium text-foreground">{convite.consultorio}</strong> com o e-mail <strong className="font-medium break-all text-foreground">{convite.email}</strong>.
+          </>
+        ) : (
+          "Crie seu acesso ao consultório."
+        )
+      }
+    >
+      <Button type="button" variant="outline" className="w-full gap-2" disabled={enviando} onClick={() => void aceitar("google")}>
         <LogoGoogle /> Aceitar com o Google
       </Button>
       <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-hidden>
@@ -240,7 +295,9 @@ export function PaginaConvite() {
         </Campo>
         <Campo rotulo="Repita a senha">{(id) => <Input id={id} type="password" autoComplete="new-password" value={confirmacao} onChange={(e) => setConfirmacao(e.target.value)} />}</Campo>
         <Erro texto={erro} />
-        <Button type="submit">Criar acesso</Button>
+        <Button type="submit" disabled={enviando}>
+          {enviando ? "Criando…" : "Criar acesso"}
+        </Button>
       </form>
     </TelaAcesso>
   );

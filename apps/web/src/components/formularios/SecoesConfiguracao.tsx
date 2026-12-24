@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, CalendarOff, Clock, Coins, Eye, KeyRound, RefreshCw, ShieldCheck, UserRound, FlaskConical, HardDriveDownload, Landmark, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, CalendarOff, Clock, Coins, Eye, KeyRound, RefreshCw, UserRound, FlaskConical, HardDriveDownload, Landmark, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { formatarTaxa, lerTaxa, ROTULO_PAPEL, feriadoEntradaSchema, horarioAtendimentoSchema, HORARIO_ATENDIMENTO_PADRAO, TIPOS_CONTA, type Conta, type HorarioAtendimento, type Moeda, type Acesso } from "@consultorio/shared";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -91,14 +91,15 @@ export function SecaoFeriados() {
   );
 }
 
-/** Quem está usando e como entra. Os métodos de login chegam de verdade na Fase 6.3. */
+/** Quem está usando e como entra. */
 export function SecaoConta() {
-  const { sessao, simulado } = useSessao();
+  const { sessao, simulado, provedor } = useSessao();
   if (!sessao) return null;
-  const metodos: Array<[ReactNode, string, string]> = [
-    [<UserRound key="g" className="size-4" aria-hidden />, "Conta Google", "Entrar com o Google"],
-    [<KeyRound key="s" className="size-4" aria-hidden />, "Senha", "E-mail e senha, com recuperação por e-mail"],
-    [<ShieldCheck key="m" className="size-4" aria-hidden />, "Verificação em duas etapas", sessao.papel === "dono" ? "App autenticador: obrigatório para o dono" : "App autenticador"],
+  const ligados = provedor.metodos();
+  const situacao = (ligado: boolean | undefined) => (simulado ? "com o login" : ligado ? "Ligado" : "Desligado");
+  const metodos: Array<[ReactNode, string, string, string]> = [
+    [<UserRound key="g" className="size-4" aria-hidden />, "Conta Google", "Entrar com o Google", situacao(ligados?.google)],
+    [<KeyRound key="s" className="size-4" aria-hidden />, "Senha", "E-mail e senha, com recuperação por e-mail", situacao(ligados?.senha)],
   ];
   return (
     <Card id="conta">
@@ -112,20 +113,20 @@ export function SecaoConta() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         <ul className="divide-y rounded-lg border text-sm">
-          {metodos.map(([icone, titulo, ajuda]) => (
+          {metodos.map(([icone, titulo, ajuda, estado]) => (
             <li key={titulo} className="flex items-center gap-3 px-3 py-2.5">
               <span className="text-muted-foreground">{icone}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium">{titulo}</span>
                 <span className="text-xs text-muted-foreground">{ajuda}</span>
               </span>
-              <span className="text-xs text-muted-foreground">{simulado ? "com o login" : ""}</span>
+              <span className="text-xs text-muted-foreground">{estado}</span>
             </li>
           ))}
         </ul>
         {simulado && (
           <p className="text-xs text-muted-foreground">
-            Versão local: o app abre direto, sem login. Conectar a conta Google, criar senha e ligar a verificação em duas etapas chegam com o login de verdade.
+            Versão local: o app abre direto, sem login. Entrar com o Google ou com senha vale quando o app roda com login.
           </p>
         )}
       </CardContent>
@@ -140,6 +141,7 @@ export function SecaoRegistroAcesso() {
   const { paciente, nomeExibicao } = useDados();
   const { fusoPrincipal } = usePreferencias();
   const [lista, setLista] = useState<Acesso[] | null>(null);
+  const { sessao } = useSessao();
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -153,6 +155,7 @@ export function SecaoRegistroAcesso() {
     }
   };
 
+  if (sessao && sessao.papel !== "dono") return null;
   return (
     <Card>
       <CardHeader className="border-b">
@@ -476,6 +479,9 @@ interface InfoBackup {
 }
 
 export function SecaoBackup() {
+  const { sessao, naNuvem } = useSessao();
+  // Mexe em pastas desta máquina e no banco inteiro: só na versão local e só para o dono.
+  const oculto = naNuvem || (!!sessao && sessao.papel !== "dono");
   const { avisar } = useAvisos();
   const [info, setInfo] = useState<InfoBackup | null>(null);
   const [pasta, setPasta] = useState("");
@@ -515,6 +521,7 @@ export function SecaoBackup() {
     }
   };
 
+  if (oculto) return null;
   return (
     <Card>
       <CardHeader className="border-b">
@@ -603,7 +610,8 @@ export function SecaoFicticios() {
   const { pacientes, arquivados, mutar } = useDados();
   const { avisar, avisarErro } = useAvisos();
   const [enviando, setEnviando] = useState(false);
-  if (pacientes.length + arquivados.length > 0) return null;
+  const { naNuvem } = useSessao();
+  if (naNuvem || pacientes.length + arquivados.length > 0) return null;
   return (
     <Card>
       <CardHeader className="border-b">

@@ -333,6 +333,34 @@ export const membros = pgTable(
   (t) => [primaryKey({ columns: [t.consultorioId, t.usuarioId] }), isolado()],
 );
 
+/** Convite para entrar no consultório. Do link, fica só o hash: quem lê o banco não consegue usá-lo. */
+export const convites = pgTable(
+  "convites",
+  {
+    id: text("id").primaryKey(),
+    consultorioId: doConsultorio(),
+    email: text("email").notNull(),
+    papel: text("papel", { enum: PAPEIS }).notNull(),
+    tokenHash: text("token_hash").notNull(),
+    expiraEm: instante("expira_em").notNull(),
+    aceitoEm: instante("aceito_em"),
+    criadoPor: text("criado_por"),
+    criadoEm: criadoEm(),
+  },
+  (t) => [uniqueIndex("convites_token").on(t.tokenHash), index("convites_consultorio").on(t.consultorioId), isolado()],
+);
+
+/** Aparência e fusos de cada pessoa. JSON validado na leitura. */
+export const preferencias = pgTable(
+  "preferencias",
+  {
+    consultorioId: doConsultorio(),
+    usuarioId: text("usuario_id").notNull().references(() => usuarios.id, { onDelete: "cascade" }),
+    dados: jsonb("dados").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.consultorioId, t.usuarioId] }), isolado()],
+);
+
 /** Configurações do consultório (antes no meta_sistema). JSON validado na leitura. */
 export const configuracoes = pgTable("configuracoes", {
   consultorioId: text("consultorio_id").primaryKey().references(() => consultorios.id, { onDelete: "cascade" }),
