@@ -324,8 +324,10 @@ Os dois projetos ficam numa só conta de cobrança. Quem refina o app só recebe
 
 **Custo** (aproximado, confirmar na calculadora do GCP)
 
-- Produção ~US$ 15–25/mês: quase tudo é o Cloud SQL na menor instância (núcleo compartilhado). Cloud Run, Hosting, KMS e Artifact Registry ficam perto de zero.
-- Homologação ~US$ 5–10/mês: o Cloud Run desliga sozinho, e o banco desliga fora do horário de uso (Cloud Scheduler).
+- Revisto em 24 dez 2026, por estimativa. Quase tudo é o Cloud SQL, que cobra por hora ligado, com ou sem uso; Cloud Run, Hosting, KMS e Artifact Registry ficam perto de zero.
+- Banco ligado direto, com 10 GB: `db-f1-micro` ~US$ 14/mês em São Paulo ou ~US$ 9 nos EUA; `db-g1-small` ~US$ 41 ou ~US$ 27.
+- Homologação com o banco ligado só durante os testes: ~US$ 3–6/mês. Como os dados são fictícios, pode ficar nos EUA ou num Postgres com plano grátis.
+- A região da produção se decide na hora de subir. Fora do Brasil, a LGPD exige cuidar da transferência internacional de dados de saúde.
 - **O alerta de orçamento não bloqueia o gasto.** O freio é o teto de instâncias do Cloud Run. Na homologação, um alerta que passar do limite pode desligar a cobrança do projeto automaticamente.
 - A menor instância do Cloud SQL é compartilhada e sem SLA: serve para começar. Para vender, sobe para uma instância dedicada.
 
@@ -492,7 +494,9 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 - [ ] Exportar o consultório (`.cofre`) baixando pelo navegador: com login de verdade, o backup em pasta fica desligado, porque leva o banco inteiro
 - [x] Atualizar `CLAUDE.md` (regras de loopback e de acesso)
 
-**Fase 6.4 — GCP e homologação**
+> **Ordem revista em 24 dez 2026:** nada de nuvem por enquanto. Primeiro o app fica pronto, testado e agradável de usar, rodando local e sem custo; as fases 6.4 a 6.6 ficam para o final.
+
+**Fase 6.4 — GCP e homologação** (adiada para o final)
 
 - [ ] Organização (Cloud Identity Free) com os dois projetos; política que proíbe chaves de conta de serviço
 - [ ] Alertas de orçamento, logs de acesso a dados (Cloud SQL, KMS), Security Command Center gratuito
