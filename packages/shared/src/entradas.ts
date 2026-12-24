@@ -2,7 +2,9 @@
  * Schemas do que o front envia para a API (formulários). Validados dos dois lados.
  */
 import { z } from "zod";
-import { dinheiroSchema } from "./money";
+import { horarioAtendimentoSchema } from "./agenda";
+import { mensagensSchema } from "./cobranca";
+import { dinheiroSchema, moedaSchema } from "./money";
 import { lerRegra, TIPOS_COMPROMISSO } from "./recorrencia";
 import { COBRANCAS, ESTADOS_SESSAO, MEIOS_PAGAMENTO, MODALIDADES, ORIGENS, STATUS_PACIENTE, TIPOS_LANCAMENTO } from "./types";
 
@@ -91,9 +93,24 @@ export const feriadoEntradaSchema = z.object({
 export type FeriadoEntrada = z.infer<typeof feriadoEntradaSchema>;
 
 
-export interface Feriado {
-  data: string;
-  descricao: string;
+export const feriadoSchema = z.object({ data: dataCivil, descricao: z.string() }).meta({ id: "Feriado" });
+export type Feriado = z.infer<typeof feriadoSchema>;
+
+/** Configurações do consultório + o relógio da API (fixo nos testes). */
+export const configuracoesSchema = z
+  .object({ agora: z.iso.datetime(), moedas: z.array(moedaSchema), mensagens: mensagensSchema, horarioAtendimento: horarioAtendimentoSchema })
+  .meta({ id: "Configuracoes" });
+export type Configuracoes = z.infer<typeof configuracoesSchema>;
+
+// ── Paginação ────────────────────────────────────────────────
+
+/** Maior página que a API devolve. */
+export const LIMITE_PAGINA = 1000;
+
+/** Página de uma lista grande. `proximo` vai em `?cursor=` para pedir a seguinte; null = acabou. */
+export interface Pagina<T> {
+  itens: T[];
+  proximo: string | null;
 }
 
 /** Tudo o que o front precisa do consultório, numa chamada (o volume é pequeno). */
@@ -155,13 +172,16 @@ export const notaPatchSchema = z.object({
 });
 
 /** Resultado da busca de texto completo. O trecho marca o termo entre [[ e ]]. */
-export interface ResultadoBusca {
-  origem: "nota" | "fixos";
-  refId: string;
-  pacienteId: string;
-  trecho: string;
-  criadoEm?: string;
-}
+export const resultadoBuscaSchema = z
+  .object({
+    origem: z.enum(["nota", "fixos"]),
+    refId: z.string(),
+    pacienteId: z.string(),
+    trecho: z.string(),
+    criadoEm: z.iso.datetime().optional(),
+  })
+  .meta({ id: "ResultadoBusca" });
+export type ResultadoBusca = z.infer<typeof resultadoBuscaSchema>;
 
 // ── Compromissos (agenda) ────────────────────────────────────
 

@@ -17,7 +17,7 @@ export const cotacaoSchema = z.object({
   /** Reais por 1 unidade da moeda × 10.000. */
   taxa: z.number().int().positive(),
   fonte: z.enum(["bcb", "manual"]),
-});
+}).meta({ id: "Cotacao" });
 export type Cotacao = z.infer<typeof cotacaoSchema>;
 
 /** Converte "5,4618" (ou 5.4618) para a escala inteira; null se inválido. */

@@ -28,7 +28,11 @@ import {
   type Mensagens,
   type ReciboEntrada,
   type Moeda,
+  type Nota,
   type NotaEntrada,
+  type Pagina,
+  type Acesso,
+  type Configuracoes,
   type ResultadoBusca,
   type PacienteEntrada,
   type Paciente,
@@ -116,50 +120,103 @@ function paraContrato(r: typeof t.contratos.$inferSelect): Contrato {
 
 // ── Leitura por recurso (cada tela/app pede só o que precisa) ─
 
-export async function listarSessoes(db: Db, filtro: { de?: string; ate?: string } = {}): Promise<Sessao[]> {
-  const pagos = new Set((await db.select({ id: t.pagamentoSessoes.sessaoId }).from(t.pagamentoSessoes)).map((v) => v.id));
-  const conds = [
-    ...(filtro.de ? [gte(t.sessoes.inicio, filtro.de)] : []),
-    ...(filtro.ate ? [lt(t.sessoes.inicio, filtro.ate)] : []),
-  ];
-  return (await db
-    .select()
-    .from(t.sessoes)
-    .where(conds.length ? and(...conds) : undefined)
-    .orderBy(asc(t.sessoes.inicio), asc(t.sessoes.id)))
-    .map((s) => ({
-      id: s.id,
-      pacienteId: s.pacienteId,
-      contratoId: s.contratoId,
-      inicio: s.inicio,
-      duracaoMin: s.duracaoMin,
-      estado: s.estado,
-      valor: dinheiro(s.valorCentavos, s.moeda),
-      pago: pagos.has(s.id),
-    }));
+// Sessões, pagamentos e notas crescem sem parar: a API as entrega em páginas. O cursor é a
+// posição do último item (campos da ordenação + id), então inserir ou apagar no meio não
+// pula nem repete os outros. Sem `limite` vem tudo (uso interno).
+
+export interface FiltroPagina {
+  pacienteId?: string;
+  cursor?: string;
+  limite?: number;
 }
 
-export async function listarPagamentos(db: Db): Promise<Pagamento[]> {
+function lerCursor(cursor: string, partes: number): string[] {
+  try {
+    const v: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+    // O primeiro campo é sempre data ou instante; os do meio também. O último é o id.
+    if (Array.isArray(v) && v.length === partes && v.every((x) => typeof x === "string") && v.slice(0, -1).every((x) => !Number.isNaN(Date.parse(x)))) return v as string[];
+  } catch {
+    // cai no erro abaixo
+  }
+  throw new ErroDominio(400, "Cursor inválido.");
+}
+
+/** `linhas` veio com um item a mais que o limite: se ele existe, há próxima página. */
+function cortar<L>(linhas: L[], limite: number | undefined, chave: (l: L) => string[]): { linhas: L[]; proximo: string | null } {
+  if (!limite || linhas.length <= limite) return { linhas, proximo: null };
+  const pagina = linhas.slice(0, limite);
+  return { linhas: pagina, proximo: Buffer.from(JSON.stringify(chave(pagina[limite - 1]!)), "utf8").toString("base64url") };
+}
+
+export async function paginaSessoes(db: Db, f: FiltroPagina & { de?: string; ate?: string } = {}): Promise<Pagina<Sessao>> {
+  const conds = [
+    ...(f.pacienteId ? [eq(t.sessoes.pacienteId, f.pacienteId)] : []),
+    ...(f.de ? [gte(t.sessoes.inicio, f.de)] : []),
+    ...(f.ate ? [lt(t.sessoes.inicio, f.ate)] : []),
+  ];
+  if (f.cursor) {
+    const [inicio, id] = lerCursor(f.cursor, 2);
+    conds.push(sql`(${t.sessoes.inicio}, ${t.sessoes.id}) > (${inicio}::timestamptz, ${id})`);
+  }
+  const consulta = db.select().from(t.sessoes).where(and(...conds)).orderBy(asc(t.sessoes.inicio), asc(t.sessoes.id)).$dynamic();
+  const { linhas, proximo } = cortar(await (f.limite ? consulta.limit(f.limite + 1) : consulta), f.limite, (s) => [s.inicio, s.id]);
+  const daPagina = f.limite ? inArray(t.pagamentoSessoes.sessaoId, linhas.map((s) => s.id)) : undefined;
+  const pagos = new Set((await db.select({ id: t.pagamentoSessoes.sessaoId }).from(t.pagamentoSessoes).where(daPagina)).map((v) => v.id));
+  const itens = linhas.map((s) => ({
+    id: s.id,
+    pacienteId: s.pacienteId,
+    contratoId: s.contratoId,
+    inicio: s.inicio,
+    duracaoMin: s.duracaoMin,
+    estado: s.estado,
+    valor: dinheiro(s.valorCentavos, s.moeda),
+    pago: pagos.has(s.id),
+  }));
+  return { itens, proximo };
+}
+
+export async function paginaPagamentos(db: Db, f: FiltroPagina = {}): Promise<Pagina<Pagamento>> {
+  const conds = f.pacienteId ? [eq(t.pagamentos.pacienteId, f.pacienteId)] : [];
+  if (f.cursor) {
+    const [data, criadoEm, id] = lerCursor(f.cursor, 3);
+    conds.push(sql`(${t.pagamentos.data}, ${t.pagamentos.criadoEm}, ${t.pagamentos.id}) > (${data}::date, ${criadoEm}::timestamptz, ${id})`);
+  }
+  const consulta = db.select().from(t.pagamentos).where(and(...conds)).orderBy(asc(t.pagamentos.data), asc(t.pagamentos.criadoEm), asc(t.pagamentos.id)).$dynamic();
+  const { linhas, proximo } = cortar(await (f.limite ? consulta.limit(f.limite + 1) : consulta), f.limite, (p) => [p.data, p.criadoEm, p.id]);
+  const daPagina = f.limite ? inArray(t.pagamentoSessoes.pagamentoId, linhas.map((p) => p.id)) : undefined;
   const sessoesPorPagamento = new Map<string, string[]>();
-  for (const v of await db.select().from(t.pagamentoSessoes)) {
+  for (const v of await db.select().from(t.pagamentoSessoes).where(daPagina)) {
     sessoesPorPagamento.set(v.pagamentoId, [...(sessoesPorPagamento.get(v.pagamentoId) ?? []), v.sessaoId]);
   }
-  return (await db
-    .select()
-    .from(t.pagamentos)
-    .orderBy(asc(t.pagamentos.data), asc(t.pagamentos.criadoEm), asc(t.pagamentos.id)))
-    .map((p) => ({
-      id: p.id,
-      pacienteId: p.pacienteId,
-      sessaoIds: sessoesPorPagamento.get(p.id) ?? [],
-      valor: dinheiro(p.valorCentavos, p.moeda),
-      data: p.data,
-      meio: p.meio,
-      contaId: p.contaId,
-      reciboEm: p.reciboEm,
-      ...(p.reciboNumero ? { reciboNumero: p.reciboNumero } : {}),
-    }));
+  const itens = linhas.map((p) => ({
+    id: p.id,
+    pacienteId: p.pacienteId,
+    sessaoIds: sessoesPorPagamento.get(p.id) ?? [],
+    valor: dinheiro(p.valorCentavos, p.moeda),
+    data: p.data,
+    meio: p.meio,
+    contaId: p.contaId,
+    reciboEm: p.reciboEm,
+    ...(p.reciboNumero ? { reciboNumero: p.reciboNumero } : {}),
+  }));
+  return { itens, proximo };
 }
+
+export async function paginaNotas(db: Db, f: FiltroPagina = {}): Promise<Pagina<Nota>> {
+  const conds = f.pacienteId ? [eq(t.notas.pacienteId, f.pacienteId)] : [];
+  if (f.cursor) {
+    const [criadoEm, id] = lerCursor(f.cursor, 2);
+    conds.push(sql`(${t.notas.criadoEm}, ${t.notas.id}) > (${criadoEm}::timestamptz, ${id})`);
+  }
+  const consulta = db.select().from(t.notas).where(and(...conds)).orderBy(asc(t.notas.criadoEm), asc(t.notas.id)).$dynamic();
+  const { linhas, proximo } = cortar(await (f.limite ? consulta.limit(f.limite + 1) : consulta), f.limite, (n) => [n.criadoEm, n.id]);
+  const itens = linhas.map(({ supervisaoTexto, consultorioId: _c, ...n }) => ({ ...n, ...(supervisaoTexto ? { supervisaoTexto } : {}) }));
+  return { itens, proximo };
+}
+
+export const listarSessoes = async (db: Db) => (await paginaSessoes(db)).itens;
+export const listarPagamentos = async (db: Db) => (await paginaPagamentos(db)).itens;
+export const listarNotas = async (db: Db) => (await paginaNotas(db)).itens;
 
 export async function listarPacientes(db: Db): Promise<Paciente[]> {
   return (await db.select().from(t.pacientes).orderBy(asc(t.pacientes.nome))).map(paraPaciente);
@@ -178,18 +235,8 @@ export async function listarFeriados(db: Db) {
   return await db.select({ data: t.feriados.data, descricao: t.feriados.descricao }).from(t.feriados).orderBy(asc(t.feriados.data));
 }
 
-/** Notas, de todos os pacientes ou de um. */
-export async function listarNotas(db: Db, pacienteId?: string) {
-  return (await db
-    .select()
-    .from(t.notas)
-    .where(pacienteId ? eq(t.notas.pacienteId, pacienteId) : undefined)
-    .orderBy(asc(t.notas.criadoEm), asc(t.notas.id)))
-    .map(({ supervisaoTexto, consultorioId: _c, ...n }) => ({ ...n, sessaoId: n.sessaoId ?? null, ...(supervisaoTexto ? { supervisaoTexto } : {}) }));
-}
-
 /** Configurações do consultório + o relógio do servidor (as telas calculam "hoje" por ele). */
-export async function lerConfiguracoes(db: Db, agora: Date, consultorioId = CONSULTORIO_LOCAL) {
+export async function lerConfiguracoes(db: Db, agora: Date, consultorioId = CONSULTORIO_LOCAL): Promise<Configuracoes> {
   return {
     agora: agora.toISOString(),
     moedas: await moedasAtivas(db, consultorioId),
@@ -220,18 +267,11 @@ export async function carregarConsultorio(db: Db, agora: Date, consultorioId = C
 const criacao = (por: string) => ({ criadoPor: por, atualizadoPor: por, atualizadoEm: new Date().toISOString() });
 const alteracao = (por: string) => ({ atualizadoPor: por, atualizadoEm: new Date().toISOString() });
 
-export type AcaoAcesso = (typeof t.acessos.$inferInsert)["acao"];
+export type AcaoAcesso = Acesso["acao"];
 
 /** Registra quem abriu o quê (só ids e a ação; nunca conteúdo nem termo buscado). */
 export async function registrarAcesso(db: Db, ctx: Contexto, acao: AcaoAcesso, pacienteId: string | null, agora: Date) {
   await db.insert(t.acessos).values({ consultorioId: ctx.consultorioId, usuarioId: ctx.usuarioId, acao, pacienteId, em: agora.toISOString() });
-}
-
-export interface Acesso {
-  em: string;
-  acao: AcaoAcesso;
-  pacienteId: string | null;
-  usuario: string;
 }
 
 /** Últimos acessos do consultório, mais recentes primeiro. */

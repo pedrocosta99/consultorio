@@ -18,7 +18,7 @@ export const mensagensSchema = z.object({
   modeloLembrete: z.string().max(1000),
   /** Modelo inserido numa nota de registro documental. */
   modeloNota: z.string().max(2000),
-});
+}).meta({ id: "Mensagens" });
 export type Mensagens = z.infer<typeof mensagensSchema>;
 
 export const MENSAGENS_PADRAO: Mensagens = {

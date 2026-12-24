@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeftRight, CalendarOff, Clock, Coins, Eye, KeyRound, RefreshCw, ShieldCheck, UserRound, FlaskConical, HardDriveDownload, Landmark, Plus, RotateCcw, Trash2 } from "lucide-react";
-import { formatarTaxa, lerTaxa, ROTULO_PAPEL, feriadoEntradaSchema, horarioAtendimentoSchema, HORARIO_ATENDIMENTO_PADRAO, TIPOS_CONTA, type Conta, type HorarioAtendimento, type Moeda } from "@consultorio/shared";
+import { formatarTaxa, lerTaxa, ROTULO_PAPEL, feriadoEntradaSchema, horarioAtendimentoSchema, HORARIO_ATENDIMENTO_PADRAO, TIPOS_CONTA, type Conta, type HorarioAtendimento, type Moeda, type Acesso } from "@consultorio/shared";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
@@ -134,13 +134,6 @@ export function SecaoConta() {
 }
 
 const ROTULO_ACAO = { abriu_ficha: "Abriu a ficha", exportou_prontuario: "Exportou o prontuário (PDF)", buscou: "Buscou nas notas" } as const;
-
-interface Acesso {
-  em: string;
-  acao: keyof typeof ROTULO_ACAO;
-  pacienteId: string | null;
-  usuario: string;
-}
 
 /** Quem abriu o quê e quando (só o dono vê). Não guarda conteúdo nem o termo buscado. */
 export function SecaoRegistroAcesso() {

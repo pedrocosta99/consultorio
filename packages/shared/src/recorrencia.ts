@@ -26,7 +26,7 @@ export const excecaoSchema = z.object({
   inicio: instante.nullable().optional(),
   duracaoMin: z.number().int().positive().nullable().optional(),
   titulo: z.string().nullable().optional(),
-});
+}).meta({ id: "ExcecaoCompromisso" });
 export type Excecao = z.infer<typeof excecaoSchema>;
 
 export const compromissoSchema = z.object({
@@ -41,7 +41,7 @@ export const compromissoSchema = z.object({
   /** Regra sem o prefixo "RRULE:"; null = não se repete. */
   recorrencia: z.string().nullable(),
   excecoes: z.array(excecaoSchema),
-});
+}).meta({ id: "Compromisso" });
 export type Compromisso = z.infer<typeof compromissoSchema>;
 
 // ── Regra ────────────────────────────────────────────────────

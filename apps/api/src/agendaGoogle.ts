@@ -13,6 +13,7 @@ import {
   eventoDoCompromisso,
   FUSO_CONSULTORIO,
   type Contexto,
+  type EstadoIntegracao,
   type EventoGoogle,
   type TituloSessao,
 } from "@consultorio/shared";
@@ -40,19 +41,6 @@ export const CALENDARIOS_SIMULADOS = [
   { id: "consultorio", nome: "Consultório (criada pelo app)" },
   { id: "primary", nome: "Agenda principal" },
 ];
-
-export interface EstadoIntegracao {
-  conectada: boolean;
-  simulada?: boolean;
-  email?: string;
-  calendarioId?: string;
-  calendarioNome?: string;
-  tituloSessao?: TituloSessao;
-  ultimoSyncEm?: string | null;
-  erro?: string | null;
-  pendentes?: number;
-  sincronizados?: number;
-}
 
 async function integracao(db: Db, ctx: Contexto) {
   return (await db

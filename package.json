@@ -7,6 +7,7 @@
     "dev": "concurrently -k -n api,web -c blue,green \"pnpm --filter @consultorio/api dev\" \"pnpm --filter @consultorio/web dev\"",
     "db:subir": "docker compose up -d --wait db",
     "db:parar": "docker compose stop db",
+    "openapi": "pnpm --filter @consultorio/api openapi",
     "importar": "pnpm --filter @consultorio/api importar",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",

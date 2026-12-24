@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /** Moedas aceitas. BRL é a principal (moeda de relatório padrão). */
 export const MOEDAS = ["BRL", "USD", "EUR"] as const;
-export const moedaSchema = z.enum(MOEDAS);
+export const moedaSchema = z.enum(MOEDAS).meta({ id: "Moeda" });
 export type Moeda = z.infer<typeof moedaSchema>;
 export const MOEDA_PRINCIPAL: Moeda = "BRL";
 
@@ -10,7 +10,7 @@ export const MOEDA_PRINCIPAL: Moeda = "BRL";
 export const dinheiroSchema = z.object({
   centavos: z.number().int(),
   moeda: moedaSchema,
-});
+}).meta({ id: "Dinheiro" });
 export type Dinheiro = z.infer<typeof dinheiroSchema>;
 
 export function dinheiro(centavos: number, moeda: Moeda = MOEDA_PRINCIPAL): Dinheiro {

@@ -22,6 +22,7 @@ import {
   saldoPorMoeda,
   sessaoCobravel,
   type Compromisso,
+  type Configuracoes,
   type Cotacao,
   type Dinheiro,
   type Feriado,
@@ -32,8 +33,8 @@ import {
   type Paciente,
   type Sessao,
 } from "@consultorio/shared";
-import { api } from "@/lib/api";
-import { RECURSOS, recursosAfetados, type Listas } from "@/lib/recursos";
+import { api, apiTodas } from "@/lib/api";
+import { PAGINADOS, RECURSOS, recursosAfetados, type Listas } from "@/lib/recursos";
 
 export { recursosAfetados };
 import { useAvisos } from "./avisos";
@@ -88,13 +89,6 @@ export function somarPorMoeda(valores: Dinheiro[]): Dinheiro[] {
 // Cada recurso é uma consulta própria (TanStack Query). Uma gravação recarrega só os
 // recursos que ela afeta, em vez do consultório inteiro.
 
-interface Configuracoes {
-  agora: string;
-  moedas: Moeda[];
-  mensagens: Mensagens;
-  horarioAtendimento: HorarioAtendimento;
-}
-
 export function DadosProvider({ children }: { children: ReactNode }) {
   const [cliente] = useState(
     () =>
@@ -123,7 +117,7 @@ function DadosInterno({ children }: { children: ReactNode }) {
   const listas = useQueries({
     queries: RECURSOS.map((r) => ({
       queryKey: [r],
-      queryFn: () => (modo === "vazio" ? Promise.resolve([]) : api<unknown[]>("GET", `/${r}`)),
+      queryFn: () => (modo === "vazio" ? Promise.resolve([]) : PAGINADOS.has(r) ? apiTodas<unknown>(`/${r}`) : api<unknown[]>("GET", `/${r}`)),
       enabled: ativo,
     })),
   });

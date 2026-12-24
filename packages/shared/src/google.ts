@@ -5,6 +5,7 @@
  * paciente (`apelido`). Nunca o nome, contato, estado clínico, valor ou nota. O evento é
  * privado, e o paciente nunca é convidado (o e-mail dele não vai para o Google).
  */
+import { z } from "zod";
 import type { Paciente, Sessao } from "./types";
 import { lerRegra, type Compromisso } from "./recorrencia";
 import { partesNoFuso } from "./fuso";
@@ -12,6 +13,23 @@ import { partesNoFuso } from "./fuso";
 /** Como a sessão aparece no Google. */
 export const TITULOS_SESSAO = ["iniciais", "so_sessao"] as const;
 export type TituloSessao = (typeof TITULOS_SESSAO)[number];
+
+/** Conexão com o Google Agenda. Sem conexão, só `conectada: false`. */
+export const estadoIntegracaoSchema = z
+  .object({
+    conectada: z.boolean(),
+    simulada: z.boolean().optional(),
+    email: z.string().optional(),
+    calendarioId: z.string().optional(),
+    calendarioNome: z.string().optional(),
+    tituloSessao: z.enum(TITULOS_SESSAO).optional(),
+    ultimoSyncEm: z.iso.datetime().nullable().optional(),
+    erro: z.string().nullable().optional(),
+    pendentes: z.number().int().optional(),
+    sincronizados: z.number().int().optional(),
+  })
+  .meta({ id: "EstadoGoogleAgenda" });
+export type EstadoIntegracao = z.infer<typeof estadoIntegracaoSchema>;
 
 export interface EventoGoogle {
   summary: string;

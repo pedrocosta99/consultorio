@@ -1,30 +1,49 @@
-import { Hono, type Context } from "hono";
-import { z, ZodError } from "zod";
+import { randomUUID } from "node:crypto";
+import { OpenAPIHono, z } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { ZodError } from "zod";
 import {
+  acessoSchema,
   compromissoAlteracaoSchema,
   compromissoEntradaSchema,
   compromissoExclusaoSchema,
+  compromissoSchema,
+  configuracoesSchema,
+  contaSchema,
   contratoEntradaSchema,
-  horarioAtendimentoSchema,
+  contratoSchema,
+  cotacaoSchema,
+  estadoIntegracaoSchema,
   feriadoEntradaSchema,
+  feriadoSchema,
+  horarioAtendimentoSchema,
   lancamentoEntradaSchema,
   lancamentoPatchSchema,
+  lancamentoSchema,
   mensagensSchema,
   MOEDA_PRINCIPAL,
-  MOEDAS,
+  moedaSchema,
   notaEntradaSchema,
   notaPatchSchema,
+  notaSchema,
   pacienteEntradaSchema,
+  pacienteSchema,
   pagamentoEntradaSchema,
+  pagamentoSchema,
+  podeLerClinico,
   reciboEntradaSchema,
+  resultadoBuscaSchema,
   sessaoAvulsaSchema,
   sessaoPatchSchema,
+  sessaoSchema,
   sessaoSeguintesSchema,
+  sessaoUsuarioSchema,
   TIPOS_CONTA,
   TITULOS_SESSAO,
-  podeLerClinico,
   type Contexto,
 } from "@consultorio/shared";
+import { comCampos, comId, documentoOpenApi, feito, feitoSchema, paginacao, paginaDe, pdf, rota, rotaComCorpo } from "./contrato";
 import { sql } from "drizzle-orm";
 import { noConsultorio, type Db } from "./db/conexao";
 import { bancoAtual, carregarFicticio } from "./estado";
@@ -34,7 +53,6 @@ import * as backup from "./backup";
 import { gerarProntuario } from "./prontuario";
 import * as google from "./agendaGoogle";
 import { log } from "./infra/log";
-import { randomUUID } from "node:crypto";
 import { SenhaOuArquivoInvalido } from "./infra/cofre";
 
 type Env = {
@@ -48,7 +66,15 @@ type Env = {
   };
 };
 
-export const app = new Hono<Env>().basePath("/api");
+/**
+ * As rotas são declaradas com o contrato (`rota()`, em contrato.ts): validam a entrada, têm o
+ * tipo da resposta conferido pelo TypeScript e geram o OpenAPI (GET /api/openapi.json).
+ */
+export const app = new OpenAPIHono<Env>({
+  defaultHook: (r) => {
+    if (!r.success) throw r.error; // vira 400 no onError
+  },
+}).basePath("/api");
 
 // ── Log de cada requisição ───────────────────────────────────
 // Só método, padrão da rota, status e tempo. Nunca corpo, query ou ids.
@@ -83,7 +109,7 @@ app.onError((err, c) => {
   if (err instanceof ZodError) return c.json({ erro: err.issues[0]?.message ?? "Dados inválidos" }, 400);
   if (err instanceof srv.ErroDominio) return c.json({ erro: err.message }, err.status);
   if (err instanceof SenhaOuArquivoInvalido) return c.json({ erro: err.message }, 400);
-  if (err instanceof SyntaxError) return c.json({ erro: "JSON inválido" }, 400);
+  if (err instanceof HTTPException && err.status === 400) return c.json({ erro: "JSON inválido" }, 400);
   // SIGILO: só o tipo do erro e a rota; nunca a mensagem (pode conter dados) nem o corpo.
   log("erro", "erro_interno", { metodo: c.req.method, rota: c.req.routePath, tipo: err instanceof Error ? err.name : "desconhecido" });
   return c.json({ erro: "Erro interno" }, 500);
@@ -100,6 +126,9 @@ app.get("/pronto", async (c) => {
     return c.json({ ok: false }, 503);
   }
 });
+
+/** O contrato desta API (OpenAPI 3.1). O mesmo vai versionado em docs/openapi.json. */
+app.get("/openapi.json", (c) => c.json(documentoOpenApi(app)));
 
 // Daqui para baixo, todas as rotas usam o banco (aberto na primeira chamada).
 
@@ -169,171 +198,248 @@ app.use("/pacientes/:id/prontuario.pdf", async (c, next) => {
 
 // ── Leitura por recurso ─────────────────────────────────────
 // Cada tela (e o app de celular) pede só o que precisa. Sem papel clínico, notas e
-// pontos fixos não saem.
+// pontos fixos não saem. Sessões, pagamentos e notas vêm em páginas.
 
 const clinico = (c: Context<Env>) => podeLerClinico(ctx(c).papel);
-app.get("/configuracoes", async (c) => c.json(await srv.lerConfiguracoes(db(c), agora(), ctx(c).consultorioId)));
-app.get("/pacientes", async (c) => {
+
+app.openapi(rota("get", "/configuracoes", { tag: "Configurações", resumo: "Configurações e relógio do servidor", resposta: configuracoesSchema }), async (c) =>
+  c.json(await srv.lerConfiguracoes(db(c), agora(), ctx(c).consultorioId), 200),
+);
+app.openapi(rota("get", "/pacientes", { tag: "Pacientes", resumo: "Todos os pacientes, inclusive arquivados", resposta: z.array(pacienteSchema) }), async (c) => {
   const lista = await srv.listarPacientes(db(c));
-  return c.json(clinico(c) ? lista : lista.map((p) => ({ ...p, pontosFixos: "" })));
+  return c.json(clinico(c) ? lista : lista.map((p) => ({ ...p, pontosFixos: "" })), 200);
 });
-app.get("/contratos", async (c) => c.json(await srv.listarContratos(db(c))));
-app.get("/sessoes", async (c) => {
-  await srv.garantirSessoes(db(c), agora());
-  const { de, ate } = z.object({ de: z.iso.datetime().optional(), ate: z.iso.datetime().optional() }).parse(c.req.query());
-  return c.json(await srv.listarSessoes(db(c), { de, ate }));
-});
-app.get("/pagamentos", async (c) => c.json(await srv.listarPagamentos(db(c))));
-app.get("/contas", async (c) => c.json(await srv.listarContas(db(c))));
-app.get("/feriados", async (c) => c.json(await srv.listarFeriados(db(c))));
-app.get("/notas", async (c) => c.json(clinico(c) ? await srv.listarNotas(db(c), c.req.query("pacienteId") || undefined) : []));
-app.get("/lancamentos", async (c) => c.json(await srv.listarLancamentos(db(c))));
-app.get("/compromissos", async (c) => c.json(await srv.listarCompromissos(db(c))));
-app.get("/cotacoes", async (c) => c.json(await srv.listarCotacoes(db(c))));
+app.openapi(rota("get", "/contratos", { tag: "Contratos", resumo: "Contratos (grade fixa), vigentes e encerrados", resposta: z.array(contratoSchema) }), async (c) =>
+  c.json(await srv.listarContratos(db(c)), 200),
+);
+app.openapi(
+  rota("get", "/sessoes", {
+    tag: "Sessões",
+    resumo: "Sessões por início",
+    query: paginacao.extend({ de: z.iso.datetime().optional(), ate: z.iso.datetime().optional() }),
+    resposta: paginaDe(sessaoSchema),
+  }),
+  async (c) => {
+    const filtro = c.req.valid("query");
+    // Só na primeira página: as seguintes continuam a mesma lista.
+    if (!filtro.cursor) await srv.garantirSessoes(db(c), agora());
+    return c.json(await srv.paginaSessoes(db(c), filtro), 200);
+  },
+);
+app.openapi(rota("get", "/pagamentos", { tag: "Pagamentos", resumo: "Pagamentos por data", query: paginacao, resposta: paginaDe(pagamentoSchema) }), async (c) =>
+  c.json(await srv.paginaPagamentos(db(c), c.req.valid("query")), 200),
+);
+app.openapi(rota("get", "/notas", { tag: "Notas", resumo: "Notas por data de criação", query: paginacao, resposta: paginaDe(notaSchema) }), async (c) =>
+  c.json(await srv.paginaNotas(db(c), c.req.valid("query")), 200),
+);
+app.openapi(rota("get", "/contas", { tag: "Configurações", resumo: "Contas que recebem pagamentos", resposta: z.array(contaSchema) }), async (c) =>
+  c.json(await srv.listarContas(db(c)), 200),
+);
+app.openapi(rota("get", "/feriados", { tag: "Agenda", resumo: "Feriados e folgas", resposta: z.array(feriadoSchema) }), async (c) => c.json(await srv.listarFeriados(db(c)), 200));
+app.openapi(rota("get", "/lancamentos", { tag: "Finanças", resumo: "Lançamentos manuais", resposta: z.array(lancamentoSchema) }), async (c) =>
+  c.json(await srv.listarLancamentos(db(c)), 200),
+);
+app.openapi(rota("get", "/compromissos", { tag: "Agenda", resumo: "Compromissos e bloqueios", resposta: z.array(compromissoSchema) }), async (c) =>
+  c.json(await srv.listarCompromissos(db(c)), 200),
+);
+app.openapi(rota("get", "/cotacoes", { tag: "Finanças", resumo: "Cotações registradas", resposta: z.array(cotacaoSchema) }), async (c) => c.json(await srv.listarCotacoes(db(c)), 200));
 
-/** Quem está usando, em qual consultório e com que papel. */
-app.get("/sessao", async (c) => c.json(await srv.sessaoDoUsuario(db(c), ctx(c))));
+app.openapi(rota("get", "/sessao", { tag: "Conta", resumo: "Quem está usando, em qual consultório e com que papel", resposta: sessaoUsuarioSchema }), async (c) =>
+  c.json(await srv.sessaoDoUsuario(db(c), ctx(c)), 200),
+);
 
-app.post("/dados-ficticios", async (c) => {
+app.openapi(rota("post", "/dados-ficticios", { tag: "Configurações", resumo: "Carrega dados fictícios (só num banco vazio)", resposta: feitoSchema }), async (c) => {
   await carregarFicticio(db(c));
-  return ok(c);
+  return c.json(feito, 200);
 });
-const ok = (c: Context, extra: object = {}) => c.json({ ok: true, ...extra });
 
 // ── Consultório ──────────────────────────────────────────────
 
-app.get("/consultorio", async (c) => {
-  await srv.garantirSessoes(db(c), agora());
-  const pacote = await srv.carregarConsultorio(db(c), agora(), ctx(c).consultorioId);
-  // Sem papel clínico, o pacote vai sem notas e sem pontos fixos.
-  if (!podeLerClinico(ctx(c).papel)) return c.json({ ...pacote, notas: [], pacientes: pacote.pacientes.map((p) => ({ ...p, pontosFixos: "" })) });
-  return c.json(pacote);
-});
-
-app.patch("/sessoes/:id", async (c) => {
-  await srv.atualizarSessao(db(c), c.req.param("id"), sessaoPatchSchema.parse(await c.req.json()), agora(), ctx(c).usuarioId);
-  return ok(c);
-});
-app.post("/sessoes/:id/seguintes", async (c) =>
-  ok(c, await srv.alterarDaquiEmDiante(db(c), c.req.param("id"), sessaoSeguintesSchema.parse(await c.req.json()), agora())),
+app.openapi(
+  rota("get", "/consultorio", {
+    tag: "Consultório",
+    resumo: "Tudo de uma vez, sem paginação. Use as leituras por recurso",
+    obsoleta: true,
+    resposta: configuracoesSchema.extend({
+      pacientes: z.array(pacienteSchema),
+      contratos: z.array(contratoSchema),
+      sessoes: z.array(sessaoSchema),
+      pagamentos: z.array(pagamentoSchema),
+      contas: z.array(contaSchema),
+      feriados: z.array(feriadoSchema),
+      notas: z.array(notaSchema),
+      lancamentos: z.array(lancamentoSchema),
+      compromissos: z.array(compromissoSchema),
+      cotacoes: z.array(cotacaoSchema),
+    }),
+  }),
+  async (c) => {
+    await srv.garantirSessoes(db(c), agora());
+    const pacote = await srv.carregarConsultorio(db(c), agora(), ctx(c).consultorioId);
+    // Sem papel clínico, o pacote vai sem notas e sem pontos fixos.
+    return c.json(clinico(c) ? pacote : { ...pacote, notas: [], pacientes: pacote.pacientes.map((p) => ({ ...p, pontosFixos: "" })) }, 200);
+  },
 );
-app.post("/sessoes", async (c) => ok(c, { id: await srv.criarSessaoAvulsa(db(c), sessaoAvulsaSchema.parse(await c.req.json()), ctx(c).usuarioId) }));
 
-app.post("/pacientes", async (c) => {
-  const id = await srv.criarPaciente(db(c), pacienteEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
-  return ok(c, { id });
-});
-app.patch("/pacientes/:id", async (c) => {
-  await srv.atualizarPaciente(db(c), c.req.param("id"), pacienteEntradaSchema.partial().parse(await c.req.json()), agora(), ctx(c).usuarioId);
-  return ok(c);
-});
-app.post("/pacientes/:id/arquivar", async (c) => {
-  await srv.arquivarPaciente(db(c), c.req.param("id"), agora());
-  return ok(c);
-});
-app.post("/pacientes/:id/desarquivar", async (c) => {
-  await srv.desarquivarPaciente(db(c), c.req.param("id"));
-  return ok(c);
-});
-app.delete("/pacientes/:id", async (c) => {
-  await srv.excluirPaciente(db(c), c.req.param("id"));
-  return ok(c);
-});
+const criadoSchema = comCampos({ id: z.string() });
 
-app.post("/pacientes/:id/contratos", async (c) => {
-  const id = await srv.salvarContrato(db(c), c.req.param("id"), contratoEntradaSchema.parse(await c.req.json()), agora());
-  return ok(c, { id });
+app.openapi(rotaComCorpo("patch", "/sessoes/{id}", { tag: "Sessões", resumo: "Muda estado, horário, duração ou marca como paga", params: comId, corpo: sessaoPatchSchema, resposta: feitoSchema }), async (c) => {
+  await srv.atualizarSessao(db(c), c.req.valid("param").id, c.req.valid("json"), agora(), ctx(c).usuarioId);
+  return c.json(feito, 200);
 });
-app.post("/contratos/:id/encerrar", async (c) => {
-  const { ate } = z.object({ ate: z.iso.date() }).parse(await c.req.json());
-  await srv.encerrarContrato(db(c), c.req.param("id"), ate);
-  return ok(c);
-});
+app.openapi(
+  rotaComCorpo("post", "/sessoes/{id}/seguintes", {
+    tag: "Sessões",
+    resumo: "Muda a grade fixa a partir desta sessão",
+    params: comId,
+    corpo: sessaoSeguintesSchema,
+    resposta: comCampos({ mantidas: z.number().int().openapi({ description: "Sessões que ficaram como estavam" }) }),
+  }),
+  async (c) => c.json({ ...feito, ...(await srv.alterarDaquiEmDiante(db(c), c.req.valid("param").id, c.req.valid("json"), agora())) }, 200),
+);
+app.openapi(rotaComCorpo("post", "/sessoes", { tag: "Sessões", resumo: "Cria uma sessão avulsa", corpo: sessaoAvulsaSchema, resposta: criadoSchema }), async (c) =>
+  c.json({ ...feito, id: await srv.criarSessaoAvulsa(db(c), c.req.valid("json"), ctx(c).usuarioId) }, 200),
+);
 
-app.post("/pagamentos", async (c) => {
-  const id = await srv.registrarPagamento(db(c), pagamentoEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
-  return ok(c, { id });
+app.openapi(rotaComCorpo("post", "/pacientes", { tag: "Pacientes", resumo: "Cadastra um paciente", corpo: pacienteEntradaSchema, resposta: criadoSchema }), async (c) =>
+  c.json({ ...feito, id: await srv.criarPaciente(db(c), c.req.valid("json"), ctx(c).usuarioId) }, 200),
+);
+app.openapi(rotaComCorpo("patch", "/pacientes/{id}", { tag: "Pacientes", resumo: "Altera o cadastro", params: comId, corpo: pacienteEntradaSchema.partial(), resposta: feitoSchema }), async (c) => {
+  await srv.atualizarPaciente(db(c), c.req.valid("param").id, c.req.valid("json"), agora(), ctx(c).usuarioId);
+  return c.json(feito, 200);
 });
-app.put("/pagamentos/:id/recibo", async (c) => {
-  await srv.marcarRecibo(db(c), c.req.param("id"), reciboEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
-  return ok(c);
+app.openapi(rota("post", "/pacientes/{id}/arquivar", { tag: "Pacientes", resumo: "Arquiva (o prontuário fica guardado)", params: comId, resposta: feitoSchema }), async (c) => {
+  await srv.arquivarPaciente(db(c), c.req.valid("param").id, agora());
+  return c.json(feito, 200);
 });
-app.delete("/pagamentos/:id", async (c) => {
-  await srv.excluirPagamento(db(c), c.req.param("id"));
-  return ok(c);
+app.openapi(rota("post", "/pacientes/{id}/desarquivar", { tag: "Pacientes", resumo: "Desarquiva", params: comId, resposta: feitoSchema }), async (c) => {
+  await srv.desarquivarPaciente(db(c), c.req.valid("param").id);
+  return c.json(feito, 200);
+});
+app.openapi(rota("delete", "/pacientes/{id}", { tag: "Pacientes", resumo: "Exclui o paciente e tudo dele, sem volta", params: comId, resposta: feitoSchema }), async (c) => {
+  await srv.excluirPaciente(db(c), c.req.valid("param").id);
+  return c.json(feito, 200);
 });
 
-app.post("/feriados", async (c) => {
-  await srv.adicionarFeriado(db(c), feriadoEntradaSchema.parse(await c.req.json()));
-  return ok(c);
-});
-app.delete("/feriados/:data", async (c) => {
-  await srv.removerFeriado(db(c), z.iso.date().parse(c.req.param("data")), agora());
-  return ok(c);
+app.openapi(
+  rotaComCorpo("post", "/pacientes/{id}/contratos", { tag: "Contratos", resumo: "Novo contrato; o vigente termina na véspera", params: comId, corpo: contratoEntradaSchema, resposta: criadoSchema }),
+  async (c) => c.json({ ...feito, id: await srv.salvarContrato(db(c), c.req.valid("param").id, c.req.valid("json"), agora()) }, 200),
+);
+app.openapi(rotaComCorpo("post", "/contratos/{id}/encerrar", { tag: "Contratos", resumo: "Encerra o contrato numa data", params: comId, corpo: z.object({ ate: z.iso.date() }), resposta: feitoSchema }), async (c) => {
+  await srv.encerrarContrato(db(c), c.req.valid("param").id, c.req.valid("json").ate);
+  return c.json(feito, 200);
 });
 
-app.post("/notas", async (c) => {
-  const id = await srv.criarNota(db(c), notaEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
-  return ok(c, { id, atualizadoEm: await srv.versaoDaNota(db(c), id) });
+app.openapi(rotaComCorpo("post", "/pagamentos", { tag: "Pagamentos", resumo: "Registra um pagamento", corpo: pagamentoEntradaSchema, resposta: criadoSchema }), async (c) =>
+  c.json({ ...feito, id: await srv.registrarPagamento(db(c), c.req.valid("json"), ctx(c).usuarioId) }, 200),
+);
+app.openapi(rotaComCorpo("put", "/pagamentos/{id}/recibo", { tag: "Pagamentos", resumo: "Marca ou desmarca o recibo", params: comId, corpo: reciboEntradaSchema, resposta: feitoSchema }), async (c) => {
+  await srv.marcarRecibo(db(c), c.req.valid("param").id, c.req.valid("json"), ctx(c).usuarioId);
+  return c.json(feito, 200);
 });
-app.patch("/notas/:id", async (c) => {
-  return ok(c, { atualizadoEm: await srv.atualizarNota(db(c), c.req.param("id"), notaPatchSchema.parse(await c.req.json()), ctx(c).usuarioId) });
+app.openapi(rota("delete", "/pagamentos/{id}", { tag: "Pagamentos", resumo: "Exclui um pagamento", params: comId, resposta: feitoSchema }), async (c) => {
+  await srv.excluirPagamento(db(c), c.req.valid("param").id);
+  return c.json(feito, 200);
 });
-app.delete("/notas/:id", async (c) => {
-  await srv.excluirNota(db(c), c.req.param("id"));
-  return ok(c);
+
+app.openapi(rotaComCorpo("post", "/feriados", { tag: "Agenda", resumo: "Adiciona um feriado ou folga", corpo: feriadoEntradaSchema, resposta: feitoSchema }), async (c) => {
+  await srv.adicionarFeriado(db(c), c.req.valid("json"));
+  return c.json(feito, 200);
 });
-app.get("/pacientes/:id/prontuario.pdf", async (c) => {
-  await srv.registrarAcesso(db(c), ctx(c), "exportou_prontuario", c.req.param("id"), agora());
-  const pdf = await gerarProntuario(db(c), c.req.param("id"), { pessoais: c.req.query("pessoais") === "1", agora: agora() });
-  return c.body(pdf as Uint8Array<ArrayBuffer>, 200, {
+app.openapi(rota("delete", "/feriados/{data}", { tag: "Agenda", resumo: "Remove um feriado", params: z.object({ data: z.iso.date() }), resposta: feitoSchema }), async (c) => {
+  await srv.removerFeriado(db(c), c.req.valid("param").data, agora());
+  return c.json(feito, 200);
+});
+
+// ── Notas e busca ────────────────────────────────────────────
+
+const versaoSchema = z.iso.datetime().openapi({ description: "Envie como `versao` na próxima alteração" });
+app.openapi(rotaComCorpo("post", "/notas", { tag: "Notas", resumo: "Cria uma nota", corpo: notaEntradaSchema, resposta: comCampos({ id: z.string(), atualizadoEm: versaoSchema }) }), async (c) => {
+  const id = await srv.criarNota(db(c), c.req.valid("json"), ctx(c).usuarioId);
+  return c.json({ ...feito, id, atualizadoEm: await srv.versaoDaNota(db(c), id) }, 200);
+});
+app.openapi(
+  rotaComCorpo("patch", "/notas/{id}", { tag: "Notas", resumo: "Altera uma nota; 409 se mudou em outro lugar", params: comId, corpo: notaPatchSchema, resposta: comCampos({ atualizadoEm: versaoSchema }) }),
+  async (c) => c.json({ ...feito, atualizadoEm: await srv.atualizarNota(db(c), c.req.valid("param").id, c.req.valid("json"), ctx(c).usuarioId) }, 200),
+);
+app.openapi(rota("delete", "/notas/{id}", { tag: "Notas", resumo: "Exclui uma nota", params: comId, resposta: feitoSchema }), async (c) => {
+  await srv.excluirNota(db(c), c.req.valid("param").id);
+  return c.json(feito, 200);
+});
+app.openapi(pdf("/pacientes/{id}/prontuario.pdf", "Pacientes", "Prontuário em PDF"), async (c) => {
+  const { id } = c.req.valid("param");
+  await srv.registrarAcesso(db(c), ctx(c), "exportou_prontuario", id, agora());
+  const bytes = await gerarProntuario(db(c), id, { pessoais: c.req.valid("query").pessoais === "1", agora: agora() });
+  return c.body(bytes as Uint8Array<ArrayBuffer>, 200, {
     "Content-Type": "application/pdf",
-    "Content-Disposition": `attachment; filename="prontuario-${c.req.param("id")}.pdf"`,
+    "Content-Disposition": `attachment; filename="prontuario-${id}.pdf"`,
   });
 });
-app.get("/busca", async (c) => {
-  const q = c.req.query("q") ?? "";
+app.openapi(rota("get", "/busca", { tag: "Notas", resumo: "Busca em notas e pontos fixos", query: z.object({ q: z.string().default("") }), resposta: z.array(resultadoBuscaSchema) }), async (c) => {
+  const { q } = c.req.valid("query");
   // O termo buscado NÃO é registrado: só que houve uma busca.
   if (q.trim().length >= 2) await srv.registrarAcesso(db(c), ctx(c), "buscou", null, agora());
-  return c.json(await srv.buscar(db(c), q));
+  return c.json(await srv.buscar(db(c), q), 200);
 });
 
 // ── Registro de acesso ───────────────────────────────────────
 
-/** A tela avisa que abriu a ficha (enquanto os dados vêm num pacote só; ver 6.1). */
-app.post("/acessos", async (c) => {
-  exigirClinico(c);
-  const { pacienteId } = z.object({ acao: z.literal("abriu_ficha"), pacienteId: z.string().min(1) }).parse(await c.req.json());
-  await srv.registrarAcesso(db(c), ctx(c), "abriu_ficha", pacienteId, agora());
-  return ok(c);
-});
-app.get("/acessos", async (c) => {
+/** A tela avisa que abriu a ficha (as listas vêm inteiras, então a leitura não diz qual ficha foi). */
+app.openapi(
+  rotaComCorpo("post", "/acessos", { tag: "Conta", resumo: "Anota que a ficha foi aberta", corpo: z.object({ acao: z.literal("abriu_ficha"), pacienteId: z.string().min(1) }), resposta: feitoSchema }),
+  async (c) => {
+    exigirClinico(c);
+    await srv.registrarAcesso(db(c), ctx(c), "abriu_ficha", c.req.valid("json").pacienteId, agora());
+    return c.json(feito, 200);
+  },
+);
+app.openapi(rota("get", "/acessos", { tag: "Conta", resumo: "Últimos acessos (só o dono)", resposta: z.array(acessoSchema) }), async (c) => {
   if (ctx(c).papel !== "dono") throw new srv.ErroDominio(403, "Só o dono vê o registro de acesso.");
-  return c.json(await srv.listarAcessos(db(c), ctx(c).consultorioId));
+  return c.json(await srv.listarAcessos(db(c), ctx(c).consultorioId), 200);
 });
 
-app.put("/configuracoes/moedas", async (c) => {
-  const { moedas } = z.object({ moedas: z.array(z.enum(MOEDAS)) }).parse(await c.req.json());
-  await srv.definirMoedas(db(c), moedas, ctx(c).consultorioId);
-  return ok(c);
+// ── Configurações ────────────────────────────────────────────
+
+app.openapi(rotaComCorpo("put", "/configuracoes/moedas", { tag: "Configurações", resumo: "Moedas em uso (BRL sempre)", corpo: z.object({ moedas: z.array(moedaSchema) }), resposta: feitoSchema }), async (c) => {
+  await srv.definirMoedas(db(c), c.req.valid("json").moedas, ctx(c).consultorioId);
+  return c.json(feito, 200);
 });
+app.openapi(rotaComCorpo("put", "/configuracoes/horario-atendimento", { tag: "Configurações", resumo: "Horário de atendimento", corpo: horarioAtendimentoSchema, resposta: feitoSchema }), async (c) => {
+  await srv.definirHorarioAtendimento(db(c), c.req.valid("json"), ctx(c).consultorioId);
+  return c.json(feito, 200);
+});
+app.openapi(rotaComCorpo("put", "/configuracoes/mensagens", { tag: "Configurações", resumo: "Chave Pix e modelos de mensagem", corpo: mensagensSchema, resposta: feitoSchema }), async (c) => {
+  await srv.definirMensagens(db(c), c.req.valid("json"), ctx(c).consultorioId);
+  return c.json(feito, 200);
+});
+const contaEntradaSchema = z.object({
+  nome: z.string().trim().min(1, "Dê um nome à conta"),
+  instituicao: z.string().trim().min(1, "Informe a instituição"),
+  pais: z.string().length(2),
+  moeda: moedaSchema,
+  tipo: z.enum(TIPOS_CONTA),
+});
+app.openapi(rotaComCorpo("post", "/contas", { tag: "Configurações", resumo: "Cadastra uma conta", corpo: contaEntradaSchema, resposta: criadoSchema }), async (c) =>
+  c.json({ ...feito, id: await srv.criarConta(db(c), c.req.valid("json")) }, 200),
+);
 
 // ── Cotações ────────────────────────────────────────────────
 
-app.post("/cotacoes", async (c) => {
-  const e = z
-    .object({ data: z.iso.date(), moeda: z.enum(["USD", "EUR"]), taxa: z.number().int().positive("Cotação inválida") })
-    .parse(await c.req.json());
-  await srv.definirCotacao(db(c), e);
-  return ok(c);
+const cotacaoEntradaSchema = z.object({ data: z.iso.date(), moeda: z.enum(["USD", "EUR"]), taxa: z.number().int().positive("Cotação inválida") });
+app.openapi(rotaComCorpo("post", "/cotacoes", { tag: "Finanças", resumo: "Cotação digitada (substitui a do Banco Central no dia)", corpo: cotacaoEntradaSchema, resposta: feitoSchema }), async (c) => {
+  await srv.definirCotacao(db(c), c.req.valid("json"));
+  return c.json(feito, 200);
 });
-app.delete("/cotacoes/:moeda/:data", async (c) => {
-  const moeda = z.enum(["USD", "EUR"]).parse(c.req.param("moeda"));
-  await srv.excluirCotacao(db(c), moeda, z.iso.date().parse(c.req.param("data")));
-  return ok(c);
-});
+app.openapi(
+  rota("delete", "/cotacoes/{moeda}/{data}", { tag: "Finanças", resumo: "Exclui uma cotação", params: cotacaoEntradaSchema.pick({ moeda: true, data: true }), resposta: feitoSchema }),
+  async (c) => {
+    const { moeda, data } = c.req.valid("param");
+    await srv.excluirCotacao(db(c), moeda, data);
+    return c.json(feito, 200);
+  },
+);
 /** Atualiza do Banco Central as moedas ligadas, desde o primeiro movimento (ou 1 ano). */
-app.post("/cotacoes/atualizar", async (c) => {
+app.openapi(rota("post", "/cotacoes/atualizar", { tag: "Finanças", resumo: "Busca o PTAX no Banco Central", resposta: comCampos({ novas: z.number().int() }) }), async (c) => {
   const executar = c.get("executar");
   const hoje = srv.hojeCivil(agora());
   const umAno = `${Number(hoje.slice(0, 4)) - 1}${hoje.slice(4)}`;
@@ -349,101 +455,124 @@ app.post("/cotacoes/atualizar", async (c) => {
     const cotacoes = await srv.buscarPtax(moeda, desde < umAno ? desde : umAno, hoje);
     novas += await executar((db) => srv.gravarCotacoesBcb(db, cotacoes));
   }
-  return ok(c, { novas });
-});
-
-app.put("/configuracoes/horario-atendimento", async (c) => {
-  await srv.definirHorarioAtendimento(db(c), horarioAtendimentoSchema.parse(await c.req.json()), ctx(c).consultorioId);
-  return ok(c);
-});
-
-app.put("/configuracoes/mensagens", async (c) => {
-  await srv.definirMensagens(db(c), mensagensSchema.parse(await c.req.json()), ctx(c).consultorioId);
-  return ok(c);
-});
-
-app.post("/contas", async (c) => {
-  const e = z
-    .object({
-      nome: z.string().trim().min(1, "Dê um nome à conta"),
-      instituicao: z.string().trim().min(1, "Informe a instituição"),
-      pais: z.string().length(2),
-      moeda: z.enum(MOEDAS),
-      tipo: z.enum(TIPOS_CONTA),
-    })
-    .parse(await c.req.json());
-  return ok(c, { id: await srv.criarConta(db(c), e) });
+  return c.json({ ...feito, novas }, 200);
 });
 
 // ── Finanças (lançamentos) ───────────────────────────────────
 
-app.post("/lancamentos", async (c) => ok(c, { id: await srv.criarLancamento(db(c), lancamentoEntradaSchema.parse(await c.req.json())) }));
-app.patch("/lancamentos/:id", async (c) => {
-  await srv.atualizarLancamento(db(c), c.req.param("id"), lancamentoPatchSchema.parse(await c.req.json()));
-  return ok(c);
+app.openapi(rotaComCorpo("post", "/lancamentos", { tag: "Finanças", resumo: "Cria um lançamento", corpo: lancamentoEntradaSchema, resposta: criadoSchema }), async (c) =>
+  c.json({ ...feito, id: await srv.criarLancamento(db(c), c.req.valid("json")) }, 200),
+);
+app.openapi(rotaComCorpo("patch", "/lancamentos/{id}", { tag: "Finanças", resumo: "Altera um lançamento", params: comId, corpo: lancamentoPatchSchema, resposta: feitoSchema }), async (c) => {
+  await srv.atualizarLancamento(db(c), c.req.valid("param").id, c.req.valid("json"));
+  return c.json(feito, 200);
 });
-app.delete("/lancamentos/:id", async (c) => {
-  await srv.excluirLancamento(db(c), c.req.param("id"));
-  return ok(c);
+app.openapi(rota("delete", "/lancamentos/{id}", { tag: "Finanças", resumo: "Exclui um lançamento", params: comId, resposta: feitoSchema }), async (c) => {
+  await srv.excluirLancamento(db(c), c.req.valid("param").id);
+  return c.json(feito, 200);
 });
-app.post("/lancamentos/fixos", async (c) => {
-  const { mes } = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido") }).parse(await c.req.json());
-  return ok(c, { criados: await srv.lancarFixos(db(c), mes) });
-});
+const mesSchema = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido") });
+app.openapi(rotaComCorpo("post", "/lancamentos/fixos", { tag: "Finanças", resumo: "Lança os fixos do mês", corpo: mesSchema, resposta: comCampos({ criados: z.number().int() }) }), async (c) =>
+  c.json({ ...feito, criados: await srv.lancarFixos(db(c), c.req.valid("json").mes) }, 200),
+);
 
 // ── Compromissos (agenda) ────────────────────────────────────
 
-app.post("/compromissos", async (c) => ok(c, { id: await srv.criarCompromisso(db(c), compromissoEntradaSchema.parse(await c.req.json())) }));
-app.patch("/compromissos/:id", async (c) =>
-  ok(c, { id: await srv.alterarCompromisso(db(c), c.req.param("id"), compromissoAlteracaoSchema.parse(await c.req.json())) }),
+app.openapi(rotaComCorpo("post", "/compromissos", { tag: "Agenda", resumo: "Cria um compromisso ou bloqueio", corpo: compromissoEntradaSchema, resposta: criadoSchema }), async (c) =>
+  c.json({ ...feito, id: await srv.criarCompromisso(db(c), c.req.valid("json")) }, 200),
 );
-app.post("/compromissos/:id/excluir", async (c) => {
-  await srv.excluirCompromisso(db(c), c.req.param("id"), compromissoExclusaoSchema.parse(await c.req.json()));
-  return ok(c);
-});
+app.openapi(
+  rotaComCorpo("patch", "/compromissos/{id}", { tag: "Agenda", resumo: "Altera esta ocorrência, as seguintes ou todas", params: comId, corpo: compromissoAlteracaoSchema, resposta: criadoSchema }),
+  async (c) => c.json({ ...feito, id: await srv.alterarCompromisso(db(c), c.req.valid("param").id, c.req.valid("json")) }, 200),
+);
+app.openapi(
+  rotaComCorpo("post", "/compromissos/{id}/excluir", { tag: "Agenda", resumo: "Exclui esta ocorrência, as seguintes ou todas", params: comId, corpo: compromissoExclusaoSchema, resposta: feitoSchema }),
+  async (c) => {
+    await srv.excluirCompromisso(db(c), c.req.valid("param").id, c.req.valid("json"));
+    return c.json(feito, 200);
+  },
+);
 
 // ── Google Agenda (simulado na versão local) ────────────────
 
 /** Adaptador do Google: simulado aqui; a 6.6 troca pelo da Calendar API. */
 export const adaptadorGoogle = google.adaptadorSimulado();
 
-app.get("/integracoes/google", async (c) => c.json(await google.estadoIntegracao(db(c), ctx(c))));
-app.get("/integracoes/google/calendarios", (c) => c.json(google.CALENDARIOS_SIMULADOS));
-app.post("/integracoes/google/conectar", async (c) => {
+const G = "Google Agenda";
+app.openapi(rota("get", "/integracoes/google", { tag: G, resumo: "Estado da conexão", resposta: estadoIntegracaoSchema }), async (c) => c.json(await google.estadoIntegracao(db(c), ctx(c)), 200));
+app.openapi(rota("get", "/integracoes/google/calendarios", { tag: G, resumo: "Agendas disponíveis", resposta: z.array(z.object({ id: z.string(), nome: z.string() })) }), (c) =>
+  c.json(google.CALENDARIOS_SIMULADOS, 200),
+);
+app.openapi(rota("post", "/integracoes/google/conectar", { tag: G, resumo: "Conecta (simulado)", resposta: feitoSchema }), async (c) => {
   await google.conectar(db(c), ctx(c), agora());
-  return ok(c);
+  return c.json(feito, 200);
 });
-app.put("/integracoes/google", async (c) => {
-  const e = z.object({ tituloSessao: z.enum(TITULOS_SESSAO).optional(), calendarioId: z.string().min(1).optional() }).parse(await c.req.json());
-  await google.configurar(db(c), ctx(c), e, agora());
-  return ok(c);
+const googleConfigSchema = z.object({ tituloSessao: z.enum(TITULOS_SESSAO).optional(), calendarioId: z.string().min(1).optional() });
+app.openapi(rotaComCorpo("put", "/integracoes/google", { tag: G, resumo: "Título das sessões e agenda de destino", corpo: googleConfigSchema, resposta: feitoSchema }), async (c) => {
+  await google.configurar(db(c), ctx(c), c.req.valid("json"), agora());
+  return c.json(feito, 200);
 });
-app.post("/integracoes/google/sincronizar", async (c) => ok(c, await google.processarFila(c.get("executar"), ctx(c), adaptadorGoogle, agora())));
-app.post("/integracoes/google/desconectar", async (c) => {
-  const { apagarEventos } = z.object({ apagarEventos: z.boolean().default(false) }).parse(await c.req.json());
-  return ok(c, await google.desconectar(c.get("executar"), ctx(c), adaptadorGoogle, apagarEventos));
-});
+app.openapi(rota("post", "/integracoes/google/sincronizar", { tag: G, resumo: "Sincroniza agora", resposta: comCampos({ enviados: z.number().int(), falhas: z.number().int() }) }), async (c) =>
+  c.json({ ...feito, ...(await google.processarFila(c.get("executar"), ctx(c), adaptadorGoogle, agora())) }, 200),
+);
+app.openapi(
+  rotaComCorpo("post", "/integracoes/google/desconectar", {
+    tag: G,
+    resumo: "Desconecta e, se pedido, apaga os eventos criados",
+    corpo: z.object({ apagarEventos: z.boolean().default(false) }),
+    resposta: comCampos({ apagados: z.number().int() }),
+  }),
+  async (c) => c.json({ ...feito, ...(await google.desconectar(c.get("executar"), ctx(c), adaptadorGoogle, c.req.valid("json").apagarEventos)) }, 200),
+);
 
 // ── Backup cifrado ───────────────────────────────────────────
 
-/** Senha do backup: separada do PIN, porque o arquivo sai da máquina (ex.: Drive). */
+/** Senha própria do backup, porque o arquivo sai da máquina (ex.: Drive). */
 const senhaBackupSchema = z.string().min(10, "A senha do backup precisa de pelo menos 10 caracteres");
+const infoBackupSchema = z.object({
+  pasta: z.string(),
+  ultimo: z.string().nullable(),
+  snapshots: z.array(
+    z.object({
+      arquivo: z.string(),
+      tamanho: z.number().int(),
+      erro: z.string().optional(),
+      versaoEsquema: z.string().optional(),
+      dispositivoId: z.string().optional(),
+      criadoEm: z.string().optional(),
+      sha256: z.string().optional(),
+      bytes: z.number().int().optional(),
+    }),
+  ),
+});
 
-app.get("/backup", async (c) => {
+app.openapi(rota("get", "/backup", { tag: "Backup", resumo: "Último backup e arquivos da pasta", query: z.object({ pasta: z.string().optional() }), resposta: infoBackupSchema }), async (c) => {
   const info = await backup.infoBackup(c.get("dono"));
-  const pasta = c.req.query("pasta") || info.pasta;
-  return c.json({ ...info, pasta, snapshots: pasta ? backup.listar(pasta) : [] });
+  const pasta = c.req.valid("query").pasta || info.pasta;
+  return c.json({ ...info, pasta, snapshots: pasta ? backup.listar(pasta) : [] }, 200);
 });
-
-app.post("/backup/exportar", async (c) => {
-  const e = z.object({ pasta: z.string().min(1, "Escolha a pasta"), senha: senhaBackupSchema }).parse(await c.req.json());
-  return ok(c, await backup.exportar(c.get("dono"), e.pasta, e.senha));
-});
-
-app.post("/backup/importar", async (c) => {
-  const e = z
-    .object({ pasta: z.string().min(1), arquivo: z.string().min(1), senha: z.string().min(1, "Digite a senha do backup") })
-    .parse(await c.req.json());
-  const novo = backup.lerCofreDaPasta(e.pasta, e.arquivo, e.senha);
-  return ok(c, { copiaAnterior: await backup.substituirTudo(c.get("dono"), novo) });
-});
+app.openapi(
+  rotaComCorpo("post", "/backup/exportar", {
+    tag: "Backup",
+    resumo: "Grava um .cofre na pasta",
+    corpo: z.object({ pasta: z.string().min(1, "Escolha a pasta"), senha: senhaBackupSchema }),
+    resposta: comCampos({ arquivo: z.string() }),
+  }),
+  async (c) => {
+    const e = c.req.valid("json");
+    return c.json({ ...feito, ...(await backup.exportar(c.get("dono"), e.pasta, e.senha)) }, 200);
+  },
+);
+app.openapi(
+  rotaComCorpo("post", "/backup/importar", {
+    tag: "Backup",
+    resumo: "Troca o banco inteiro pelo do backup",
+    corpo: z.object({ pasta: z.string().min(1), arquivo: z.string().min(1), senha: z.string().min(1, "Digite a senha do backup") }),
+    resposta: comCampos({ copiaAnterior: z.string().openapi({ description: "Cópia do banco de antes" }) }),
+  }),
+  async (c) => {
+    const e = c.req.valid("json");
+    const novo = backup.lerCofreDaPasta(e.pasta, e.arquivo, e.senha);
+    return c.json({ ...feito, copiaAnterior: await backup.substituirTudo(c.get("dono"), novo) }, 200);
+  },
+);

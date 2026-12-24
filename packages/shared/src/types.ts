@@ -28,7 +28,7 @@ export const pacienteSchema = z.object({
   pontosFixos: z.string().default(""),
   /** Arquivado (some das listas, prontuário guardado). Instante ISO ou ausente. */
   arquivadoEm: instante.nullable().optional(),
-});
+}).meta({ id: "Paciente" });
 export type Paciente = z.infer<typeof pacienteSchema>;
 
 export const COBRANCAS = ["sessao", "mensal"] as const;
@@ -37,7 +37,7 @@ export const contratoSchema = z.object({
   id,
   pacienteId: id,
   /** Sessões por semana. */
-  frequencia: z.number().int().min(1).max(5),
+  frequencia: z.number().int().min(1).max(7),
   /** 1 = segunda … 7 = domingo (ISO). Um item por sessão semanal. */
   diasSemana: z.array(z.number().int().min(1).max(7)).min(1),
   /** "HH:mm" no fuso do consultório. */
@@ -50,7 +50,7 @@ export const contratoSchema = z.object({
   politicaFaltas: z.string().optional(),
   vigenteDe: dataCivil,
   vigenteAte: dataCivil.nullable(),
-});
+}).meta({ id: "Contrato" });
 export type Contrato = z.infer<typeof contratoSchema>;
 
 export const ESTADOS_SESSAO = [
@@ -73,7 +73,7 @@ export const sessaoSchema = z.object({
   estado: z.enum(ESTADOS_SESSAO),
   valor: dinheiroSchema,
   pago: z.boolean(),
-});
+}).meta({ id: "Sessao" });
 export type Sessao = z.infer<typeof sessaoSchema>;
 
 /** Sessão gera cobrança? (realizada ou falta cobrada) */
@@ -95,7 +95,7 @@ export const pagamentoSchema = z.object({
   reciboEm: dataCivil.nullable().optional(),
   /** Número/código do recibo, se anotado. */
   reciboNumero: z.string().optional(),
-});
+}).meta({ id: "Pagamento" });
 export type Pagamento = z.infer<typeof pagamentoSchema>;
 
 export const TIPOS_NOTA = ["sessao", "fixa", "supervisao"] as const;
@@ -116,7 +116,10 @@ export const notaSchema = z.object({
   supervisaoEm: dataCivil.nullable().optional(),
   criadoEm: instante,
   atualizadoEm: instante.optional(),
-});
+  /** Quem criou / alterou por último (id do usuário); null = o sistema. */
+  criadoPor: id.nullable().optional(),
+  atualizadoPor: id.nullable().optional(),
+}).meta({ id: "Nota" });
 export type Nota = z.infer<typeof notaSchema>;
 
 // ── Finanças ──────────────────────────────────────────────────
@@ -131,7 +134,7 @@ export const contaSchema = z.object({
   moeda: moedaSchema,
   tipo: z.enum(TIPOS_CONTA),
   ativa: z.boolean(),
-});
+}).meta({ id: "Conta" });
 export type Conta = z.infer<typeof contaSchema>;
 
 /**
@@ -152,7 +155,7 @@ export const lancamentoSchema = z.object({
   fixo: z.boolean(),
   /** Liga os meses de um mesmo fixo. null = avulso que nunca foi fixo. */
   serieId: id.nullable(),
-});
+}).meta({ id: "Lancamento" });
 export type Lancamento = z.infer<typeof lancamentoSchema>;
 
 /** Sugestões no formulário; a categoria aceita texto livre. */

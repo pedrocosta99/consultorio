@@ -475,7 +475,7 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 - [x] Serviço async
 - [x] Row-Level Security por `consultorio_id`
 - [x] Busca com `tsvector` + `unaccent` (substitui FTS5 e triggers)
-- [ ] Rotas com `@hono/zod-openapi` (contrato OpenAPI gerado dos schemas Zod) e paginação nas listas grandes (notas, sessões, pagamentos)
+- [x] Rotas com `@hono/zod-openapi` (contrato em `docs/openapi.json`, gerado dos schemas Zod) e paginação por cursor nas listas grandes (notas, sessões, pagamentos). O web ainda junta todas as páginas: saldo, A receber e Finanças somam o histórico no navegador. Para baixar só o necessário, esses totais precisam vir calculados da API
 - [x] Importação do SQLite/`.cofre` para o Postgres (`pnpm importar`); o `.cofre` novo leva os dados em JSON, e os antigos continuam abrindo
 
 **Fase 6.3 — Login de verdade** (local, emulador do Firebase Auth)

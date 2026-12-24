@@ -4,15 +4,17 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "openapi": "tsx src/openapi.ts",
     "importar": "tsx src/importar.ts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
     "@consultorio/shared": "workspace:*",
     "@hono/node-server": "^2.1.5",
+    "@hono/zod-openapi": "^1.6.4",
     "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@13.0.3",
     "drizzle-orm": "^0.45.4",
-    "hono": "^4.13.13",
+    "hono": "^4.13.18",
     "pdf-lib": "^1.17.1",
     "pg": "8.23.1",
     "zod": "4.6.7"

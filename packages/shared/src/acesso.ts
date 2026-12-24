@@ -24,8 +24,16 @@ export const sessaoUsuarioSchema = z.object({
   usuario: z.object({ id: z.string(), nome: z.string(), email: z.string() }),
   consultorio: z.object({ id: z.string(), nome: z.string() }),
   papel: z.enum(PAPEIS),
-});
+}).meta({ id: "SessaoUsuario" });
 export type SessaoUsuario = z.infer<typeof sessaoUsuarioSchema>;
+
+export const ACOES_ACESSO = ["abriu_ficha", "exportou_prontuario", "buscou"] as const;
+
+/** Linha do registro de acesso: quem abriu o quê e quando (nunca o conteúdo). */
+export const acessoSchema = z
+  .object({ em: z.iso.datetime(), acao: z.enum(ACOES_ACESSO), pacienteId: z.string().nullable(), usuario: z.string() })
+  .meta({ id: "Acesso" });
+export type Acesso = z.infer<typeof acessoSchema>;
 
 /** Suporte ajuda com a conta, mas não lê notas clínicas nem prontuários. */
 export function podeLerClinico(papel: Papel): boolean {

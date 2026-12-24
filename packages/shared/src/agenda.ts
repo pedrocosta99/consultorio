@@ -13,7 +13,7 @@ export const faixaSchema = z
 export type Faixa = z.infer<typeof faixaSchema>;
 
 /** Sete faixas, de segunda (0) a domingo (6). */
-export const horarioAtendimentoSchema = z.array(faixaSchema).length(7);
+export const horarioAtendimentoSchema = z.array(faixaSchema).length(7).meta({ id: "HorarioAtendimento" });
 export type HorarioAtendimento = z.infer<typeof horarioAtendimentoSchema>;
 
 export const HORARIO_ATENDIMENTO_PADRAO: HorarioAtendimento = [

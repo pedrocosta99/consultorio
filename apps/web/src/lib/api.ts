@@ -2,6 +2,8 @@
  * Cliente da API local. Toda chamada leva o cabeçalho x-consultorio (a API recusa
  * sem ele — é o que impede outros sites de chamarem a API).
  */
+import { LIMITE_PAGINA, type Pagina } from "@consultorio/shared";
+
 export class ErroApi extends Error {
   constructor(
     public status: number,
@@ -27,6 +29,18 @@ export async function api<T = { ok: true }>(metodo: "GET" | "POST" | "PATCH" | "
     throw new ErroApi(r.status, dados.erro ?? `Erro ${r.status}`);
   }
   return dados as T;
+}
+
+/** Lista paginada, inteira: as telas somam saldo e finanças sobre todo o histórico. */
+export async function apiTodas<T>(rota: string): Promise<T[]> {
+  const todos: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const p: Pagina<T> = await api<Pagina<T>>("GET", `${rota}?limite=${LIMITE_PAGINA}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`);
+    todos.push(...p.itens);
+    cursor = p.proximo;
+  } while (cursor);
+  return todos;
 }
 
 /** Baixa um arquivo da API (ex.: PDF) e oferece para salvar. */

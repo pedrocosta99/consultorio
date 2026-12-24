@@ -39,6 +39,12 @@ docs/PLANO.md      plano do produto
 - Mensagens de erro do banco trazem os valores da consulta (dados de pacientes): nunca logar nem devolver.
 - Testes: `bancoDeTeste()` e `limparBanco()` de `apps/api/src/db/teste.ts` (PGlite em memória, com o RLS valendo).
 
+## Contrato da API (OpenAPI)
+
+- Rotas novas em `apps/api/src/app.ts` com `rota()` / `rotaComCorpo()` (`contrato.ts`): validam a entrada, tipam a resposta e geram o OpenAPI. Schemas de dados ficam em `packages/shared`, com `.meta({ id })`.
+- Mudou rota ou schema: rode `pnpm openapi` e versione o `docs/openapi.json` (`contrato.test.ts` cobra).
+- `/sessoes`, `/pagamentos` e `/notas` são paginadas: `?limite=&cursor=` → `{ itens, proximo }`. O web junta tudo com `apiTodas()`, porque as telas somam o histórico inteiro.
+
 ## Regras de dinheiro
 
 - Valor monetário é **sempre** `{ centavos: inteiro, moeda: "BRL" | "USD" | "EUR" }` (`Dinheiro` em `packages/shared/src/money.ts`). Nunca float, nunca string formatada no estado.

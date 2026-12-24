@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarSync, Info, RefreshCw, TriangleAlert } from "lucide-react";
-import { tituloDaSessao, type TituloSessao } from "@consultorio/shared";
+import { tituloDaSessao, type EstadoIntegracao } from "@consultorio/shared";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -16,19 +16,6 @@ import { api } from "@/lib/api";
 import { capitalizar, fmt, hora, noFuso } from "@/lib/datas";
 import { SeletorSimples } from "./campos";
 
-interface Estado {
-  conectada: boolean;
-  simulada?: boolean;
-  email?: string;
-  calendarioId?: string;
-  calendarioNome?: string;
-  tituloSessao?: TituloSessao;
-  ultimoSyncEm?: string | null;
-  erro?: string | null;
-  pendentes?: number;
-  sincronizados?: number;
-}
-
 const CHAVE = ["integracao-google"];
 
 /**
@@ -40,7 +27,7 @@ export function SecaoGoogleAgenda() {
   const { sessoes, paciente } = useDados();
   const { fusoPrincipal } = usePreferencias();
   const { avisar, avisarErro } = useAvisos();
-  const estado = useQuery({ queryKey: CHAVE, queryFn: () => api<Estado>("GET", "/integracoes/google") });
+  const estado = useQuery({ queryKey: CHAVE, queryFn: () => api<EstadoIntegracao>("GET", "/integracoes/google") });
   const calendarios = useQuery({
     queryKey: ["integracao-google-calendarios"],
     queryFn: () => api<Array<{ id: string; nome: string }>>("GET", "/integracoes/google/calendarios"),

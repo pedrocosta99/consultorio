@@ -10,6 +10,7 @@
 import { sql } from "drizzle-orm";
 import { boolean, customType, date, index, integer, jsonb, pgPolicy, pgRole, pgTable, primaryKey, text, uniqueIndex } from "drizzle-orm/pg-core";
 import {
+  ACOES_ACESSO,
   COBRANCAS,
   ESTADOS_SESSAO,
   MEIOS_PAGAMENTO,
@@ -351,7 +352,7 @@ export const acessos = pgTable(
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     consultorioId: text("consultorio_id").notNull().references(() => consultorios.id, { onDelete: "cascade" }),
     usuarioId: text("usuario_id").notNull(),
-    acao: text("acao", { enum: ["abriu_ficha", "exportou_prontuario", "buscou"] }).notNull(),
+    acao: text("acao", { enum: ACOES_ACESSO }).notNull(),
     pacienteId: text("paciente_id"),
     em: instante("em").notNull(),
   },

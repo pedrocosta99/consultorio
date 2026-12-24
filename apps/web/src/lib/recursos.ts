@@ -8,6 +8,8 @@ export type Listas = Omit<PacoteConsultorio, "agora" | "moedas" | "mensagens" | 
 export type Recurso = keyof Listas;
 
 export const RECURSOS: Recurso[] = ["pacientes", "contratos", "sessoes", "pagamentos", "contas", "feriados", "notas", "lancamentos", "compromissos", "cotacoes"];
+/** Listas que a API entrega em páginas. */
+export const PAGINADOS: ReadonlySet<Recurso> = new Set<Recurso>(["sessoes", "pagamentos", "notas"]);
 const TODOS: Array<Recurso | "configuracoes"> = ["configuracoes", ...RECURSOS];
 
 /** O que cada rota de gravação muda (o resto não é recarregado). */
