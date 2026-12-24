@@ -5,10 +5,11 @@ import { Hono } from "hono";
 import { lerConfig } from "./infra/config";
 import { log } from "./infra/log";
 import { adaptadorGoogle, app } from "./app";
-import { processarFila } from "./agendaGoogle";
+import { processarFila, type Executor } from "./agendaGoogle";
+import { noConsultorio } from "./db/conexao";
 import { bancoAtual } from "./estado";
 import { agora } from "./infra/relogio";
-import { contextoLocal } from "./servico";
+import { CONSULTORIO_LOCAL, contextoLocal } from "./servico";
 
 // SIGILO: fora do container, só loopback (lerConfig recusa outro HOST).
 const config = lerConfig();
@@ -27,11 +28,12 @@ serve({ fetch: raiz.fetch, hostname: config.host, port: config.porta }, (info) =
 
 // Worker da fila do Google Agenda: a cada 15 s, se houver agenda conectada. Na nuvem,
 // quem faz isso é o Cloud Tasks.
-setInterval(() => {
+setInterval(async () => {
   try {
-    const { db } = bancoAtual();
-    processarFila(db, contextoLocal(db), adaptadorGoogle, agora()).catch(() => {});
+    const { db } = await bancoAtual();
+    const executar: Executor = (fn) => noConsultorio(db, CONSULTORIO_LOCAL, fn);
+    await processarFila(executar, await executar(contextoLocal), adaptadorGoogle, agora());
   } catch {
-    // banco ainda não aberto: tenta na próxima
+    // banco fora do ar: tenta na próxima
   }
 }, 15_000).unref();

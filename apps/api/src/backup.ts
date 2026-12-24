@@ -1,17 +1,22 @@
 /**
- * Exportar/importar snapshot cifrado do banco para uma pasta (ex.: a do Google
- * Drive para Desktop). O banco ativo NUNCA fica na pasta sincronizada: só cópias
- * cifradas, geradas com VACUUM INTO (cópia consistente).
+ * Exportar/importar snapshot cifrado do banco para uma pasta (ex.: a do Google Drive para
+ * Desktop). Para a pasta sincronizada só vão cópias cifradas (`.cofre`).
+ *
+ * Também importa os `.cofre` antigos, que têm um banco SQLite dentro.
  */
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import Database from "better-sqlite3";
+import { gzipSync } from "node:zlib";
 import { eq } from "drizzle-orm";
-import { arquivoEmClaro, caminhoBanco, type Banco } from "./db/conexao";
+import { noConsultorio, type Db } from "./db/conexao";
 import * as t from "./db/schema";
+import { carregar, despejar, type Despejo } from "./despejo";
+import { prepararConsultorio } from "./estado";
 import { cifrar, decifrar, lerCabecalho, type MetaSnapshot } from "./infra/cofre";
-import { ErroDominio } from "./servico";
+import { pastaDados } from "./infra/config";
+import { ehSqlite, lerSqlite } from "./legado";
+import { CONSULTORIO_LOCAL, ErroDominio } from "./servico";
 
 export const MANTER_SNAPSHOTS = 30;
 const EXT = ".cofre";
@@ -22,47 +27,33 @@ export function resolverPasta(pasta: string): string {
   return p;
 }
 
-function meta(b: Banco, chave: string): string | undefined {
-  return b.db.select().from(t.metaSistema).where(eq(t.metaSistema.chave, chave)).get()?.valor;
+async function meta(db: Db, chave: string): Promise<string | undefined> {
+  return (await db.select().from(t.metaSistema).where(eq(t.metaSistema.chave, chave)))[0]?.valor;
 }
-function gravar(b: Banco, chave: string, valor: string) {
-  b.db.insert(t.metaSistema).values({ chave, valor }).onConflictDoUpdate({ target: t.metaSistema.chave, set: { valor } }).run();
-}
-
-export function versaoEsquema(sqlite: Database.Database): string {
-  return String((sqlite.prepare("select count(*) as n from __drizzle_migrations").get() as { n: number }).n);
+async function gravar(db: Db, chave: string, valor: string) {
+  await db.insert(t.metaSistema).values({ chave, valor }).onConflictDoUpdate({ target: t.metaSistema.chave, set: { valor } });
 }
 
-/** Cópia consistente do banco (VACUUM INTO) em arquivo temporário ao lado do banco. */
-function copiaConsistente(b: Banco): Buffer {
-  const tmp = path.join(path.dirname(b.caminho), `.copia-${process.pid}-${Date.now()}.db`);
-  try {
-    b.sqlite.prepare("VACUUM INTO ?").run(tmp);
-    return fs.readFileSync(tmp);
-  } finally {
-    fs.rmSync(tmp, { force: true });
-  }
+export async function infoBackup(db: Db) {
+  return { pasta: (await meta(db, "pasta_backup")) ?? "", ultimo: (await meta(db, "ultimo_backup")) ?? null };
 }
 
-export function infoBackup(b: Banco) {
-  return { pasta: meta(b, "pasta_backup") ?? "", ultimo: meta(b, "ultimo_backup") ?? null };
-}
-
-export function exportar(b: Banco, pastaInformada: string, senhaBackup: string): { arquivo: string } {
+export async function exportar(db: Db, pastaInformada: string, senhaBackup: string): Promise<{ arquivo: string }> {
   const pasta = resolverPasta(pastaInformada);
   const agora = new Date();
   const nome = `consultorio-${agora.toISOString().slice(0, 16).replace(/[:T]/g, "-")}${EXT}`;
-  const conteudo = cifrar(copiaConsistente(b), senhaBackup, {
-    versaoEsquema: versaoEsquema(b.sqlite),
-    dispositivoId: meta(b, "dispositivo_id") ?? "?",
+  const d = await despejar(db);
+  const conteudo = cifrar(Buffer.from(JSON.stringify(d), "utf8"), senhaBackup, {
+    versaoEsquema: `pg-${d.migracoes}`,
+    dispositivoId: (await meta(db, "dispositivo_id")) ?? "?",
     criadoEm: agora.toISOString(),
   });
   // Grava em .tmp e renomeia: o Drive nunca vê um arquivo pela metade.
   const destino = path.join(pasta, nome);
   fs.writeFileSync(destino + ".tmp", conteudo, { mode: 0o600 });
   fs.renameSync(destino + ".tmp", destino);
-  gravar(b, "pasta_backup", pasta);
-  gravar(b, "ultimo_backup", agora.toISOString());
+  await gravar(db, "pasta_backup", pasta);
+  await gravar(db, "ultimo_backup", agora.toISOString());
   // Retenção: mantém os últimos N.
   const todos = listar(pasta);
   for (const velho of todos.slice(MANTER_SNAPSHOTS)) fs.rmSync(path.join(pasta, velho.arquivo), { force: true });
@@ -88,47 +79,36 @@ export function listar(pastaInformada: string): ItemSnapshot[] {
     .sort((a, b) => (b.criadoEm ?? b.arquivo).localeCompare(a.criadoEm ?? a.arquivo));
 }
 
-/**
- * Decifra o snapshot, confere que é um banco do app e devolve o caminho do arquivo
- * pronto para substituir o atual (quem chama troca com o banco fechado).
- */
-export function prepararImportacao(pastaInformada: string, arquivo: string, senhaBackup: string): string {
-  const pasta = resolverPasta(pastaInformada);
-  if (path.basename(arquivo) !== arquivo || !arquivo.endsWith(EXT)) throw new ErroDominio(400, "Arquivo inválido.");
-  const { banco } = decifrar(fs.readFileSync(path.join(pasta, arquivo)), senhaBackup);
-  const tmp = path.join(path.dirname(caminhoBanco()), `.importando-${Date.now()}.db`);
-  fs.writeFileSync(tmp, banco, { mode: 0o600 });
+/** Decifra um snapshot (deste formato ou do antigo, com SQLite dentro). */
+export function lerCofre(caminho: string, senhaBackup: string): Despejo {
+  const { banco } = decifrar(fs.readFileSync(caminho), senhaBackup);
+  if (ehSqlite(banco)) return lerSqlite(banco);
   try {
-    if (!arquivoEmClaro(tmp)) throw new ErroDominio(400, "Este backup foi feito numa versão com PIN (banco cifrado) e não pode ser restaurado.");
-    const teste = new Database(tmp, { readonly: true });
-    let ok: string;
-    let meta: unknown;
-    try {
-      ok = (teste.prepare("pragma integrity_check").get() as { integrity_check: string }).integrity_check;
-      meta = teste.prepare("select 1 from meta_sistema where chave = 'dispositivo_id'").get();
-    } finally {
-      teste.close();
-    }
-    if (ok !== "ok" || !meta) throw new ErroDominio(400, "O backup não passou na verificação de integridade.");
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    throw e instanceof ErroDominio ? e : new ErroDominio(400, "O backup não é um banco válido do app.");
+    return JSON.parse(banco.toString("utf8")) as Despejo;
+  } catch {
+    throw new ErroDominio(400, "O backup não é um banco válido do app (ou é de uma versão antiga com PIN).");
   }
-  return tmp;
 }
 
-/** Guarda uma cópia do banco atual antes de qualquer substituição. */
-export function backupLocalAntes(b: Banco): string {
-  const pasta = path.join(path.dirname(b.caminho), "backups");
+export function lerCofreDaPasta(pastaInformada: string, arquivo: string, senhaBackup: string): Despejo {
+  const pasta = resolverPasta(pastaInformada);
+  if (path.basename(arquivo) !== arquivo || !arquivo.endsWith(EXT)) throw new ErroDominio(400, "Arquivo inválido.");
+  return lerCofre(path.join(pasta, arquivo), senhaBackup);
+}
+
+/** Guarda uma cópia do banco atual (volta com `pnpm importar <arquivo>`). */
+async function copiaLocal(db: Db): Promise<string> {
+  const pasta = path.join(pastaDados(), "backups");
   fs.mkdirSync(pasta, { recursive: true });
-  const destino = path.join(pasta, `antes-de-importar-${new Date().toISOString().replace(/[:.]/g, "-")}.db`);
-  b.sqlite.prepare("VACUUM INTO ?").run(destino);
+  const destino = path.join(pasta, `antes-de-importar-${new Date().toISOString().replace(/[:.]/g, "-")}.json.gz`);
+  fs.writeFileSync(destino, gzipSync(JSON.stringify(await despejar(db))), { mode: 0o600 });
   return destino;
 }
 
-/** Troca o arquivo do banco (com ele fechado). */
-export function substituirArquivo(novo: string) {
-  const atual = caminhoBanco();
-  for (const sufixo of ["-wal", "-shm"]) fs.rmSync(atual + sufixo, { force: true });
-  fs.renameSync(novo, atual);
+/** Troca o banco inteiro pelo despejo, com uma cópia do atual antes. Devolve o caminho da cópia. */
+export async function substituirTudo(db: Db, d: Despejo): Promise<string> {
+  const copia = await copiaLocal(db);
+  await carregar(db, d);
+  await noConsultorio(db, CONSULTORIO_LOCAL, prepararConsultorio);
+  return copia;
 }

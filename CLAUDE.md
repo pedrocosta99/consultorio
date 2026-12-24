@@ -19,16 +19,25 @@ docs/PLANO.md      plano do produto
 
 ## Comandos
 
-- `pnpm dev` sobe API + web juntos. Banco em `data/consultorio.db` (ou `CONSULTORIO_DB`). `CONSULTORIO_AGORA` fixa o relógio da API (testes).
-- Migrações: edite `apps/api/src/db/schema.ts` e rode `pnpm --filter @consultorio/api exec drizzle-kit generate --name <nome>`. SQL à mão (FTS5, triggers): `--custom`.
+- `pnpm db:subir` sobe o Postgres local (`compose.yaml`, só em 127.0.0.1:5433); `pnpm dev` sobe API + web juntos. Outro banco: `DATABASE_URL` (`postgres://…`, `pglite:<pasta>` ou `pglite:memoria`). `CONSULTORIO_AGORA` fixa o relógio da API (testes).
+- Migrações: edite `apps/api/src/db/schema.ts` e rode `pnpm --filter @consultorio/api exec drizzle-kit generate --name <nome>`. SQL à mão (busca, triggers, permissões): `--custom`. Tabela nova: `consultorioId: doConsultorio()`, `isolado()`, `GRANT` para `consultorio_app` e entrada em `TABELAS` (`despejo.ts`); `isolamento.test.ts` cobra RLS e backup. `drizzle-sqlite/` é o esquema antigo congelado, só para importar.
+- `pnpm importar <arquivo> [--substituir]` traz um `.db` (SQLite antigo), `.cofre` ou `.json.gz` para o Postgres.
 - Variáveis da API em `apps/api/src/infra/config.ts`. Fora do container, `HOST` só aceita loopback.
-- Docker: `docker build -t consultorio .` e `docker run --rm -p 127.0.0.1:8080:8080 -v consultorio-dados:/dados consultorio` (publique só em 127.0.0.1).
+- Docker: `docker compose --profile app up --build` roda a imagem do app com o Postgres (publique só em 127.0.0.1).
 - Logs: use `log()` de `apps/api/src/infra/log.ts` (JSON); nunca corpo, query, nomes ou ids de pacientes.
 - `pnpm test` roda o Vitest (unitários em `packages/*/src/**/*.test.ts` e `apps/*/src/**`)
 - `pnpm typecheck` roda o `tsc` em todos os pacotes
 - `pnpm test:visual` roda Playwright (screenshots em 1440/390 px, claro/escuro) + axe
 - `pnpm test:visual:update` regrava as baselines. Use só quando a mudança visual for intencional e aprovada.
 - Componentes shadcn: `pnpm dlx shadcn@4.22.2 add <nome>` dentro de `apps/web`. **Depois confira os imports**: o CLI já gerou `import { cn } from "cn"` (pacote npm de terceiros). O certo é `@/lib/utils`.
+
+## Banco (PostgreSQL)
+
+- Cada requisição roda numa transação de `noConsultorio()` (`apps/api/src/db/conexao.ts`): papel `consultorio_app` + `app.consultorio_id`. O **RLS** isola os consultórios; o serviço não filtra por consultório. Se a rota falha, tudo é desfeito.
+- `(await bancoAtual()).db` é o dono das tabelas e **ignora o RLS**: só para migração, backup e importação.
+- Nada de chamada externa (Google, Banco Central) dentro de transação: a rota entra em `SEM_TRANSACAO` (`app.ts`) e usa `executar`.
+- Mensagens de erro do banco trazem os valores da consulta (dados de pacientes): nunca logar nem devolver.
+- Testes: `bancoDeTeste()` e `limparBanco()` de `apps/api/src/db/teste.ts` (PGlite em memória, com o RLS valendo).
 
 ## Regras de dinheiro
 
@@ -52,15 +61,15 @@ docs/PLANO.md      plano do produto
 - Servidores escutam **apenas em 127.0.0.1**. Nunca `0.0.0.0`.
 - Nada de dados reais em mocks, seeds, testes, logs ou screenshots. Os mocks são fictícios.
 - Não logar conteúdo de notas nem dados de pacientes no console da API.
-- Banco (`*.db`), snapshots, backups `.cofre`, `.env*` e `data/` ficam fora do git (ver `.gitignore`).
+- Bancos (`*.db`), snapshots, backups `.cofre`, `.env*` e `data/` ficam fora do git (ver `.gitignore`).
 - Modo discreto (preferência) troca nomes por iniciais/pseudônimo em toda a interface. Use sempre `nomeExibicao()` do `useDados()` para mostrar o nome de um paciente.
 - Nada sai da máquina sem cifra: backups `.cofre` = AES-256-GCM com senha própria (≥10).
-- **Sem tela de acesso** (decisão do usuário, 6 nov 2026): o app abre direto e o banco em disco fica em claro. A proteção do disco é a do sistema (FileVault). Não reintroduza PIN/login sem pedido.
+- **Sem tela de acesso** (decisão do usuário, 6 nov 2026): o app abre direto e o banco em disco (volume `pg` do Docker) fica em claro. A proteção do disco é a do sistema (FileVault). Não reintroduza PIN/login sem pedido.
 - Toda chamada à API exige o cabeçalho `x-consultorio: 1` e Host loopback (barra outros sites e DNS rebinding).
 
 ## Google Agenda (simulado até a Fase 6.6)
 
-- Mudanças em `sessoes`, `compromissos`, `compromissos_excecoes` e no `apelido` de pacientes entram na `fila_saida` por **trigger** (migração 0013), só se houver agenda conectada. Não enfileire à mão.
+- Mudanças em `sessoes`, `compromissos`, `compromissos_excecoes` e no `apelido` de pacientes entram na `fila_saida` por **trigger** (migração 0001), só se houver agenda conectada. Não enfileire à mão.
 - `apps/api/src/agendaGoogle.ts` esvazia a fila com um `AdaptadorGoogle` (local: simulado, nada sai da máquina).
 - O evento leva só "Sessão" e, se escolhido, o `apelido`. Nunca nome, contato, valor, estado ou nota (`packages/shared/src/google.ts`).
 - Nos testes de tela, simule as rotas `/api/integracoes/google*` (ver `e2e/google.spec.ts`): o banco é compartilhado entre testes em paralelo.

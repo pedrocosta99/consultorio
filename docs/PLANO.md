@@ -6,7 +6,7 @@ Nov 3, 2026 · @Pedro · revisado em 16 nov 2026 para a nuvem (banco vivo no Goo
 
 Um app com dois módulos que conversam entre si: **Consultório** (pacientes, sessões, cobranças, notas) e **Finanças** (entradas dos pacientes e lançamentos manuais: aluguel, supervisão…). Todo pagamento de paciente já conta como entrada em Finanças, sem digitar nada duas vezes.
 
-Hoje o app roda só na sua máquina (SQLite, sem login). O destino é um **app na nuvem**, com web agora e mobile depois, **login com e-mail/senha ou com Google**, banco vivo no **Google Cloud** e integração com o **Google Agenda**.
+Hoje o app roda só na sua máquina (PostgreSQL local, sem login). O destino é um **app na nuvem**, com web agora e mobile depois, **login com e-mail/senha ou com Google**, banco vivo no **Google Cloud** e integração com o **Google Agenda**.
 
 Princípios que guiam as decisões:
 
@@ -217,13 +217,13 @@ Sugestões de 16 nov 2026 para o app cobrir o dia a dia inteiro de quem atende, 
 | Mobile | React Native + Expo | Reaproveita `packages/shared` e o cliente da API |
 | Infra | Pulumi (TypeScript) no Google Cloud | Ver [Infraestrutura no Google Cloud](#infraestrutura-no-google-cloud) |
 
-**Hoje:** API local em Hono com SQLite + FTS5 (até a Fase 6.2), só em `127.0.0.1` e sem login (até a 6.3). O web busca tudo de uma vez (`GET /consultorio`) e recarrega tudo depois de cada mudança. Isso funciona na máquina, mas não serve para rede nem para o mobile; a Fase 6.1 troca por chamadas por recurso.
+**Hoje:** API local em Hono com PostgreSQL (Fase 6.2), só em `127.0.0.1` e sem login (até a 6.3). O web busca tudo de uma vez (`GET /consultorio`) e recarrega tudo depois de cada mudança. Isso funciona na máquina, mas não serve para rede nem para o mobile; a Fase 6.1 troca por chamadas por recurso.
 
 ## Modelo de dados
 
 Valores sempre em centavos (inteiro) + código da moeda. Instantes em ISO UTC; datas civis como `yyyy-MM-dd`. Os ids continuam texto com prefixo (`p_…`, `s_…`), o que funciona igual no Postgres.
 
-**Tabelas de hoje (SQLite)**
+**Tabelas do consultório** (todas com `consultorio_id`)
 
 | Tabela | Campos principais |
 | --- | --- |
@@ -233,7 +233,7 @@ Valores sempre em centavos (inteiro) + código da moeda. Instantes em ISO UTC; d
 | pagamentos + pagamento\_sessoes | valor, data, meio, conta, observação, recibo\_em, recibo\_numero; quais sessões quita |
 | feriados | data, descrição |
 | contas | nome, instituição, país, moeda, tipo |
-| notas (+ busca\_fts) | paciente, sessão, tipo, texto, tags, levar\_supervisao, natureza, supervisao\_texto, supervisao\_em |
+| notas (+ coluna gerada `busca`) | paciente, sessão, tipo, texto, tags, levar\_supervisao, natureza, supervisao\_texto, supervisao\_em |
 | lancamentos | data, tipo, descrição, valor, categoria, fixo, serie\_id |
 | meta\_sistema | chave/valor: moedas ativas, mensagens e modelos, id do dispositivo |
 
@@ -469,14 +469,14 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 
 **Fase 6.2 — API em Postgres** (local)
 
-- [ ] Postgres em Docker no desenvolvimento; PGlite nos testes
-- [ ] Schema Drizzle em PostgreSQL (com tudo da 6.1) e migrações novas
-- [ ] `consultorio_id` em todas as tabelas (vindo do contexto da 6.1), com índice
-- [ ] Serviço async
-- [ ] Row-Level Security por `consultorio_id`
-- [ ] Busca com `tsvector` + `unaccent` (substitui FTS5 e triggers)
+- [x] Postgres em Docker no desenvolvimento; PGlite nos testes
+- [x] Schema Drizzle em PostgreSQL (com tudo da 6.1) e migrações novas
+- [x] `consultorio_id` em todas as tabelas (vindo do contexto da 6.1), com índice
+- [x] Serviço async
+- [x] Row-Level Security por `consultorio_id`
+- [x] Busca com `tsvector` + `unaccent` (substitui FTS5 e triggers)
 - [ ] Rotas com `@hono/zod-openapi` (contrato OpenAPI gerado dos schemas Zod) e paginação nas listas grandes (notas, sessões, pagamentos)
-- [ ] Importação do SQLite/`.cofre` para o Postgres
+- [x] Importação do SQLite/`.cofre` para o Postgres (`pnpm importar`); o `.cofre` novo leva os dados em JSON, e os antigos continuam abrindo
 
 **Fase 6.3 — Login de verdade** (local, emulador do Firebase Auth)
 

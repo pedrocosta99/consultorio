@@ -5,6 +5,9 @@
   "packageManager": "pnpm@10.34.7",
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"pnpm --filter @consultorio/api dev\" \"pnpm --filter @consultorio/web dev\"",
+    "db:subir": "docker compose up -d --wait db",
+    "db:parar": "docker compose stop db",
+    "importar": "pnpm --filter @consultorio/api importar",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",

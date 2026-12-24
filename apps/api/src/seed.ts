@@ -9,20 +9,19 @@ import { diaDaSemanaIso } from "./dominio/grade";
 import { definirMoedas } from "./servico";
 import { chaveDiaNoFuso, FUSO_CONSULTORIO } from "@consultorio/shared";
 
-export function semearFicticio(db: Db, agora: Date) {
+export async function semearFicticio(db: Db, agora: Date) {
   const m = gerarMocks(agora);
   // Os fictícios têm pacientes pagando em euro.
-  definirMoedas(db, [...new Set(m.contratos.map((k) => k.valor.moeda))]);
+  await definirMoedas(db, [...new Set(m.contratos.map((k) => k.valor.moeda))]);
   const contratoDoPaciente = new Map(m.contratos.map((k) => [k.pacienteId, k.id]));
-  db.transaction((tx) => {
-    for (const c of m.contas) tx.insert(t.contas).values(c).run();
+  await db.transaction(async (tx) => {
+    for (const c of m.contas) await tx.insert(t.contas).values(c);
     for (const p of m.pacientes) {
-      tx.insert(t.pacientes)
-        .values({ ...p, contato: p.contato ?? null, arquivadoEm: null })
-        .run();
+      await tx.insert(t.pacientes)
+        .values({ ...p, contato: p.contato ?? null, arquivadoEm: null });
     }
     for (const k of m.contratos) {
-      tx.insert(t.contratos)
+      await tx.insert(t.contratos)
         .values({
           id: k.id,
           pacienteId: k.pacienteId,
@@ -34,12 +33,11 @@ export function semearFicticio(db: Db, agora: Date) {
           cobranca: k.cobranca,
           vigenteDe: k.vigenteDe,
           vigenteAte: k.vigenteAte,
-        })
-        .run();
+        });
     }
     for (const s of m.sessoes) {
       const dia = chaveDiaNoFuso(Date.parse(s.inicio), FUSO_CONSULTORIO);
-      tx.insert(t.sessoes)
+      await tx.insert(t.sessoes)
         .values({
           id: s.id,
           pacienteId: s.pacienteId,
@@ -50,16 +48,14 @@ export function semearFicticio(db: Db, agora: Date) {
           estado: s.estado,
           valorCentavos: s.valor.centavos,
           moeda: s.valor.moeda,
-        })
-        .run();
+        });
     }
     for (const n of m.notas) {
-      tx.insert(t.notas)
-        .values({ ...n, sessaoId: n.sessaoId ?? null })
-        .run();
+      await tx.insert(t.notas)
+        .values({ ...n, sessaoId: n.sessaoId ?? null });
     }
     for (const pg of m.pagamentos) {
-      tx.insert(t.pagamentos)
+      await tx.insert(t.pagamentos)
         .values({
           id: pg.id,
           pacienteId: pg.pacienteId,
@@ -68,19 +64,17 @@ export function semearFicticio(db: Db, agora: Date) {
           data: pg.data,
           meio: pg.meio,
           contaId: pg.contaId,
-        })
-        .run();
-      for (const sessaoId of pg.sessaoIds) tx.insert(t.pagamentoSessoes).values({ pagamentoId: pg.id, sessaoId }).run();
+        });
+      for (const sessaoId of pg.sessaoIds) await tx.insert(t.pagamentoSessoes).values({ pagamentoId: pg.id, sessaoId });
     }
     for (const l of m.lancamentos) {
-      tx.insert(t.lancamentos)
-        .values({ ...l, valorCentavos: l.valor.centavos, moeda: l.valor.moeda })
-        .run();
+      await tx.insert(t.lancamentos)
+        .values({ ...l, valorCentavos: l.valor.centavos, moeda: l.valor.moeda });
     }
-    for (const c of m.cotacoes) tx.insert(t.cotacoes).values(c).run();
+    for (const c of m.cotacoes) await tx.insert(t.cotacoes).values(c);
     for (const { excecoes, ...c } of m.compromissos) {
-      tx.insert(t.compromissos).values(c).run();
-      for (const e of excecoes) tx.insert(t.compromissosExcecoes).values({ ...e, compromissoId: c.id }).run();
+      await tx.insert(t.compromissos).values(c);
+      for (const e of excecoes) await tx.insert(t.compromissosExcecoes).values({ ...e, compromissoId: c.id });
     }
   });
 }

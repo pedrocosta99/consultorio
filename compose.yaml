@@ -1,0 +1,38 @@
+# Postgres local (Fase 6.2). `pnpm db:subir` sobe só o banco; o app roda com `pnpm dev`.
+# Para rodar também a imagem do app: docker compose --profile app up --build (porta 8080).
+#
+# SIGILO: portas publicadas só em 127.0.0.1. A senha padrão é de uso local; para trocar,
+# defina CONSULTORIO_PG_SENHA antes de criar o volume e ajuste DATABASE_URL.
+# `docker compose down -v` APAGA os dados: exporte um backup antes.
+name: consultorio
+
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: consultorio
+      POSTGRES_PASSWORD: ${CONSULTORIO_PG_SENHA:-consultorio}
+      POSTGRES_DB: consultorio
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: ["pg:/var/lib/postgresql/data"]
+    restart: unless-stopped
+    healthcheck:
+      # Pelo TCP: durante a criação do banco, o Postgres só responde no socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "consultorio"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    profiles: [app]
+    build: .
+    environment:
+      DATABASE_URL: postgres://consultorio:${CONSULTORIO_PG_SENHA:-consultorio}@db:5432/consultorio
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["dados:/dados"]
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pg:
+  dados:

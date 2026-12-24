@@ -1,10 +1,12 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const pasta = fs.mkdtempSync(path.join(os.tmpdir(), "consultorio-api-"));
-process.env.CONSULTORIO_DB = path.join(pasta, "teste.db");
+process.env.DATABASE_URL = "pglite:memoria";
+process.env.CONSULTORIO_DADOS = pasta;
 process.env.CONSULTORIO_AGORA = "2026-11-04T17:30:00.000Z";
 
 const { app } = await import("./app");
@@ -19,9 +21,12 @@ async function req(metodo: string, rota: string, corpo?: unknown, extra: Record<
   return { status: r.status, json: (await r.json()) as any };
 }
 
-beforeAll(() => fecharBanco());
-afterAll(() => {
-  fecharBanco();
+// Abre aqui: criar o Postgres embutido passa dos 5 s de um teste se a máquina estiver ocupada.
+beforeAll(async () => {
+  await (await import("./estado")).bancoAtual();
+});
+afterAll(async () => {
+  await fecharBanco();
   fs.rmSync(pasta, { recursive: true, force: true });
 });
 
@@ -79,7 +84,7 @@ describe("API", () => {
     const ex = await req("POST", "/backup/exportar", { pasta: pastaBackup, senha: "frase longa de backup" });
     expect(ex.status).toBe(200);
     const bruto = fs.readFileSync(path.join(pastaBackup, ex.json.arquivo));
-    expect(bruto.includes(Buffer.from("SQLite format 3"))).toBe(false);
+    expect(bruto.includes(Buffer.from("consultorio-pg"))).toBe(false);
 
     // Muda algo depois do backup…
     const antes = (await req("GET", "/consultorio")).json.pacientes.length;
@@ -122,8 +127,8 @@ describe("API", () => {
 
   it("papel suporte: sem notas, sem busca e sem prontuário", async () => {
     const { bancoAtual } = await import("./estado");
-    const { sqlite } = bancoAtual();
-    sqlite.prepare("update membros set papel = 'suporte' where usuario_id = 'u_local'").run();
+    const { db } = await bancoAtual();
+    await db.execute(sql`update membros set papel = 'suporte' where usuario_id = 'u_local'`);
     try {
       expect((await req("GET", "/busca?q=sonho")).status).toBe(403);
       expect((await req("POST", "/notas", { pacienteId: "x", texto: "y" })).status).toBe(403);
@@ -131,7 +136,24 @@ describe("API", () => {
       expect(c.status).toBe(200);
       expect(c.json.notas).toEqual([]);
     } finally {
-      sqlite.prepare("update membros set papel = 'dono' where usuario_id = 'u_local'").run();
+      await db.execute(sql`update membros set papel = 'dono' where usuario_id = 'u_local'`);
     }
+  });
+
+  it("requisição que falha no meio não deixa nada gravado", async () => {
+    const total = async () => (await req("GET", "/acessos")).json.length;
+    const antes = await total();
+    // Registra o acesso e só depois descobre que o paciente não existe.
+    const r = await req("GET", "/pacientes/nao-existe/prontuario.pdf");
+    expect(r.status).toBe(404);
+    expect(await total()).toBe(antes);
+  });
+
+  it("chamadas simultâneas não pagam a mesma sessão duas vezes", async () => {
+    const c = (await req("GET", "/consultorio")).json;
+    const s = c.sessoes.find((x: any) => x.estado === "realizada" && !x.pago && x.valor.moeda === "BRL");
+    const corpo = { pacienteId: s.pacienteId, valor: s.valor, data: "2026-11-04", meio: "pix", contaId: c.contas.find((x: any) => x.moeda === "BRL").id, sessaoIds: [s.id] };
+    const r = await Promise.all([req("POST", "/pagamentos", corpo), req("POST", "/pagamentos", corpo)]);
+    expect(r.map((x) => x.status).sort()).toEqual([200, 409]);
   });
 });

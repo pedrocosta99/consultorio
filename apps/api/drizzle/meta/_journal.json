@@ -1,103 +1,19 @@
 {
   "version": "7",
-  "dialect": "sqlite",
+  "dialect": "postgresql",
   "entries": [
     {
       "idx": 0,
-      "version": "6",
-      "when": 1793969402134,
+      "version": "7",
+      "when": 1798135370987,
       "tag": "0000_inicial",
       "breakpoints": true
     },
     {
       "idx": 1,
-      "version": "6",
-      "when": 1793970787764,
-      "tag": "0001_notas",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1793970788414,
-      "tag": "0002_busca_fts",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1794259342388,
-      "tag": "0003_lancamentos",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1794259343016,
-      "tag": "0004_contas_sem_investimento",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1794260251402,
-      "tag": "0005_recibos",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1794260663284,
-      "tag": "0006_supervisao_discutida",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "6",
-      "when": 1794847510576,
-      "tag": "0007_horarios_por_dia",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "6",
-      "when": 1794848192090,
-      "tag": "0008_compromissos",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "6",
-      "when": 1794849924042,
-      "tag": "0009_cotacoes",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "6",
-      "when": 1794865191227,
-      "tag": "0010_consultorios_e_usuarios",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "6",
-      "when": 1794865377595,
-      "tag": "0011_autoria_e_acessos",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "6",
-      "when": 1794865378316,
-      "tag": "0012_sem_transacao_id",
-      "breakpoints": true
-    },
-    {
-      "idx": 13,
-      "version": "6",
-      "when": 1794866698065,
-      "tag": "0013_google_agenda",
+      "version": "7",
+      "when": 1798135371745,
+      "tag": "0001_seguranca_busca_e_fila",
       "breakpoints": true
     }
   ]

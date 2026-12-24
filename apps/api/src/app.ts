@@ -25,8 +25,9 @@ import {
   podeLerClinico,
   type Contexto,
 } from "@consultorio/shared";
-import type { Banco } from "./db/conexao";
-import { bancoAtual, carregarFicticio, trocarBanco } from "./estado";
+import { sql } from "drizzle-orm";
+import { noConsultorio, type Db } from "./db/conexao";
+import { bancoAtual, carregarFicticio } from "./estado";
 import { agora } from "./infra/relogio";
 import * as srv from "./servico";
 import * as backup from "./backup";
@@ -36,7 +37,16 @@ import { log } from "./infra/log";
 import { randomUUID } from "node:crypto";
 import { SenhaOuArquivoInvalido } from "./infra/cofre";
 
-type Env = { Variables: { banco: Banco; ctx: Contexto } };
+type Env = {
+  Variables: {
+    ctx: Contexto;
+    /** Transação da requisição, já presa ao consultório. */
+    db: Db;
+    /** Só nas rotas de SEM_TRANSACAO: transações curtas no consultório e a conexão do dono (backup). */
+    executar: google.Executor;
+    dono: Db;
+  };
+};
 
 export const app = new Hono<Env>().basePath("/api");
 
@@ -82,9 +92,9 @@ app.onError((err, c) => {
 /** Vivo: o processo responde (sem tocar no banco). */
 app.get("/health", (c) => c.json({ ok: true, moedaPrincipal: MOEDA_PRINCIPAL }));
 /** Pronto: o banco abre e responde (para o Cloud Run e o Docker saberem quando mandar tráfego). */
-app.get("/pronto", (c) => {
+app.get("/pronto", async (c) => {
   try {
-    bancoAtual().sqlite.prepare("select 1").get();
+    await (await bancoAtual()).db.execute(sql`select 1`);
     return c.json({ ok: true });
   } catch {
     return c.json({ ok: false }, 503);
@@ -92,14 +102,48 @@ app.get("/pronto", (c) => {
 });
 
 // Daqui para baixo, todas as rotas usam o banco (aberto na primeira chamada).
+
+/** Falam com o Google, o Banco Central ou o banco inteiro: abrem as próprias transações, com `executar`. */
+const SEM_TRANSACAO = /^\/api\/(cotacoes\/atualizar|integracoes\/google\/(sincronizar|desconectar)|backup(\/.*)?)$/;
+/** GETs que gravam: geram as sessões das próximas semanas. */
+const GET_QUE_GRAVA = new Set(["/api/sessoes", "/api/consultorio"]);
+
+/** Desfaz a transação de uma requisição que terminou em erro (a resposta já está pronta). */
+class Desfazer extends Error {}
+
+/**
+ * Uma transação por requisição, presa ao consultório de quem chama (RLS). Se a rota falhar,
+ * tudo o que ela gravou é desfeito.
+ */
 app.use("*", async (c, next) => {
-  c.set("banco", bancoAtual());
+  const { db: dono } = await bancoAtual();
   // Quem está usando e em qual consultório. Local: usuário fixo; com login (6.3), o token.
-  c.set("ctx", srv.contextoLocal(c.get("banco").db));
-  await next();
+  const consultorioId = srv.CONSULTORIO_LOCAL;
+  if (SEM_TRANSACAO.test(c.req.path)) {
+    const executar: google.Executor = (fn) => noConsultorio(dono, consultorioId, fn);
+    c.set("dono", dono);
+    c.set("executar", executar);
+    c.set("ctx", await executar(srv.contextoLocal));
+    return next();
+  }
+  try {
+    await noConsultorio(
+      dono,
+      consultorioId,
+      async (tx) => {
+        c.set("db", tx);
+        c.set("ctx", await srv.contextoLocal(tx));
+        await next();
+        if (c.error) throw new Desfazer();
+      },
+      { escrita: c.req.method !== "GET" || GET_QUE_GRAVA.has(c.req.path) },
+    );
+  } catch (e) {
+    if (!(e instanceof Desfazer)) throw e;
+  }
 });
 
-const db = (c: Context<Env>) => c.get("banco").db;
+const db = (c: Context<Env>) => c.get("db");
 const ctx = (c: Context<Env>) => c.get("ctx");
 
 /** Notas, prontuário e busca são só para quem atende (o suporte não lê). */
@@ -128,130 +172,130 @@ app.use("/pacientes/:id/prontuario.pdf", async (c, next) => {
 // pontos fixos não saem.
 
 const clinico = (c: Context<Env>) => podeLerClinico(ctx(c).papel);
-app.get("/configuracoes", (c) => c.json(srv.lerConfiguracoes(db(c), agora(), ctx(c).consultorioId)));
-app.get("/pacientes", (c) => {
-  const lista = srv.listarPacientes(db(c));
+app.get("/configuracoes", async (c) => c.json(await srv.lerConfiguracoes(db(c), agora(), ctx(c).consultorioId)));
+app.get("/pacientes", async (c) => {
+  const lista = await srv.listarPacientes(db(c));
   return c.json(clinico(c) ? lista : lista.map((p) => ({ ...p, pontosFixos: "" })));
 });
-app.get("/contratos", (c) => c.json(srv.listarContratos(db(c))));
-app.get("/sessoes", (c) => {
-  srv.garantirSessoes(db(c), agora());
+app.get("/contratos", async (c) => c.json(await srv.listarContratos(db(c))));
+app.get("/sessoes", async (c) => {
+  await srv.garantirSessoes(db(c), agora());
   const { de, ate } = z.object({ de: z.iso.datetime().optional(), ate: z.iso.datetime().optional() }).parse(c.req.query());
-  return c.json(srv.listarSessoes(db(c), { de, ate }));
+  return c.json(await srv.listarSessoes(db(c), { de, ate }));
 });
-app.get("/pagamentos", (c) => c.json(srv.listarPagamentos(db(c))));
-app.get("/contas", (c) => c.json(srv.listarContas(db(c))));
-app.get("/feriados", (c) => c.json(srv.listarFeriados(db(c))));
-app.get("/notas", (c) => c.json(clinico(c) ? srv.listarNotas(db(c), c.req.query("pacienteId") || undefined) : []));
-app.get("/lancamentos", (c) => c.json(srv.listarLancamentos(db(c))));
-app.get("/compromissos", (c) => c.json(srv.listarCompromissos(db(c))));
-app.get("/cotacoes", (c) => c.json(srv.listarCotacoes(db(c))));
+app.get("/pagamentos", async (c) => c.json(await srv.listarPagamentos(db(c))));
+app.get("/contas", async (c) => c.json(await srv.listarContas(db(c))));
+app.get("/feriados", async (c) => c.json(await srv.listarFeriados(db(c))));
+app.get("/notas", async (c) => c.json(clinico(c) ? await srv.listarNotas(db(c), c.req.query("pacienteId") || undefined) : []));
+app.get("/lancamentos", async (c) => c.json(await srv.listarLancamentos(db(c))));
+app.get("/compromissos", async (c) => c.json(await srv.listarCompromissos(db(c))));
+app.get("/cotacoes", async (c) => c.json(await srv.listarCotacoes(db(c))));
 
 /** Quem está usando, em qual consultório e com que papel. */
-app.get("/sessao", (c) => c.json(srv.sessaoDoUsuario(db(c), ctx(c))));
+app.get("/sessao", async (c) => c.json(await srv.sessaoDoUsuario(db(c), ctx(c))));
 
-app.post("/dados-ficticios", (c) => {
-  carregarFicticio();
+app.post("/dados-ficticios", async (c) => {
+  await carregarFicticio(db(c));
   return ok(c);
 });
 const ok = (c: Context, extra: object = {}) => c.json({ ok: true, ...extra });
 
 // ── Consultório ──────────────────────────────────────────────
 
-app.get("/consultorio", (c) => {
-  srv.garantirSessoes(db(c), agora());
-  const pacote = srv.carregarConsultorio(db(c), agora(), ctx(c).consultorioId);
+app.get("/consultorio", async (c) => {
+  await srv.garantirSessoes(db(c), agora());
+  const pacote = await srv.carregarConsultorio(db(c), agora(), ctx(c).consultorioId);
   // Sem papel clínico, o pacote vai sem notas e sem pontos fixos.
   if (!podeLerClinico(ctx(c).papel)) return c.json({ ...pacote, notas: [], pacientes: pacote.pacientes.map((p) => ({ ...p, pontosFixos: "" })) });
   return c.json(pacote);
 });
 
 app.patch("/sessoes/:id", async (c) => {
-  srv.atualizarSessao(db(c), c.req.param("id"), sessaoPatchSchema.parse(await c.req.json()), agora(), ctx(c).usuarioId);
+  await srv.atualizarSessao(db(c), c.req.param("id"), sessaoPatchSchema.parse(await c.req.json()), agora(), ctx(c).usuarioId);
   return ok(c);
 });
 app.post("/sessoes/:id/seguintes", async (c) =>
-  ok(c, srv.alterarDaquiEmDiante(db(c), c.req.param("id"), sessaoSeguintesSchema.parse(await c.req.json()), agora())),
+  ok(c, await srv.alterarDaquiEmDiante(db(c), c.req.param("id"), sessaoSeguintesSchema.parse(await c.req.json()), agora())),
 );
-app.post("/sessoes", async (c) => ok(c, { id: srv.criarSessaoAvulsa(db(c), sessaoAvulsaSchema.parse(await c.req.json()), ctx(c).usuarioId) }));
+app.post("/sessoes", async (c) => ok(c, { id: await srv.criarSessaoAvulsa(db(c), sessaoAvulsaSchema.parse(await c.req.json()), ctx(c).usuarioId) }));
 
 app.post("/pacientes", async (c) => {
-  const id = srv.criarPaciente(db(c), pacienteEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
+  const id = await srv.criarPaciente(db(c), pacienteEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
   return ok(c, { id });
 });
 app.patch("/pacientes/:id", async (c) => {
-  srv.atualizarPaciente(db(c), c.req.param("id"), pacienteEntradaSchema.partial().parse(await c.req.json()), agora(), ctx(c).usuarioId);
+  await srv.atualizarPaciente(db(c), c.req.param("id"), pacienteEntradaSchema.partial().parse(await c.req.json()), agora(), ctx(c).usuarioId);
   return ok(c);
 });
-app.post("/pacientes/:id/arquivar", (c) => {
-  srv.arquivarPaciente(db(c), c.req.param("id"), agora());
+app.post("/pacientes/:id/arquivar", async (c) => {
+  await srv.arquivarPaciente(db(c), c.req.param("id"), agora());
   return ok(c);
 });
-app.post("/pacientes/:id/desarquivar", (c) => {
-  srv.desarquivarPaciente(db(c), c.req.param("id"));
+app.post("/pacientes/:id/desarquivar", async (c) => {
+  await srv.desarquivarPaciente(db(c), c.req.param("id"));
   return ok(c);
 });
-app.delete("/pacientes/:id", (c) => {
-  srv.excluirPaciente(db(c), c.req.param("id"));
+app.delete("/pacientes/:id", async (c) => {
+  await srv.excluirPaciente(db(c), c.req.param("id"));
   return ok(c);
 });
 
 app.post("/pacientes/:id/contratos", async (c) => {
-  const id = srv.salvarContrato(db(c), c.req.param("id"), contratoEntradaSchema.parse(await c.req.json()), agora());
+  const id = await srv.salvarContrato(db(c), c.req.param("id"), contratoEntradaSchema.parse(await c.req.json()), agora());
   return ok(c, { id });
 });
 app.post("/contratos/:id/encerrar", async (c) => {
   const { ate } = z.object({ ate: z.iso.date() }).parse(await c.req.json());
-  srv.encerrarContrato(db(c), c.req.param("id"), ate);
+  await srv.encerrarContrato(db(c), c.req.param("id"), ate);
   return ok(c);
 });
 
 app.post("/pagamentos", async (c) => {
-  const id = srv.registrarPagamento(db(c), pagamentoEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
+  const id = await srv.registrarPagamento(db(c), pagamentoEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
   return ok(c, { id });
 });
 app.put("/pagamentos/:id/recibo", async (c) => {
-  srv.marcarRecibo(db(c), c.req.param("id"), reciboEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
+  await srv.marcarRecibo(db(c), c.req.param("id"), reciboEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
   return ok(c);
 });
-app.delete("/pagamentos/:id", (c) => {
-  srv.excluirPagamento(db(c), c.req.param("id"));
+app.delete("/pagamentos/:id", async (c) => {
+  await srv.excluirPagamento(db(c), c.req.param("id"));
   return ok(c);
 });
 
 app.post("/feriados", async (c) => {
-  srv.adicionarFeriado(db(c), feriadoEntradaSchema.parse(await c.req.json()));
+  await srv.adicionarFeriado(db(c), feriadoEntradaSchema.parse(await c.req.json()));
   return ok(c);
 });
-app.delete("/feriados/:data", (c) => {
-  srv.removerFeriado(db(c), c.req.param("data"), agora());
+app.delete("/feriados/:data", async (c) => {
+  await srv.removerFeriado(db(c), z.iso.date().parse(c.req.param("data")), agora());
   return ok(c);
 });
 
 app.post("/notas", async (c) => {
-  const id = srv.criarNota(db(c), notaEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
-  return ok(c, { id, atualizadoEm: srv.versaoDaNota(db(c), id) });
+  const id = await srv.criarNota(db(c), notaEntradaSchema.parse(await c.req.json()), ctx(c).usuarioId);
+  return ok(c, { id, atualizadoEm: await srv.versaoDaNota(db(c), id) });
 });
 app.patch("/notas/:id", async (c) => {
-  return ok(c, { atualizadoEm: srv.atualizarNota(db(c), c.req.param("id"), notaPatchSchema.parse(await c.req.json()), ctx(c).usuarioId) });
+  return ok(c, { atualizadoEm: await srv.atualizarNota(db(c), c.req.param("id"), notaPatchSchema.parse(await c.req.json()), ctx(c).usuarioId) });
 });
-app.delete("/notas/:id", (c) => {
-  srv.excluirNota(db(c), c.req.param("id"));
+app.delete("/notas/:id", async (c) => {
+  await srv.excluirNota(db(c), c.req.param("id"));
   return ok(c);
 });
 app.get("/pacientes/:id/prontuario.pdf", async (c) => {
-  srv.registrarAcesso(db(c), ctx(c), "exportou_prontuario", c.req.param("id"), agora());
+  await srv.registrarAcesso(db(c), ctx(c), "exportou_prontuario", c.req.param("id"), agora());
   const pdf = await gerarProntuario(db(c), c.req.param("id"), { pessoais: c.req.query("pessoais") === "1", agora: agora() });
   return c.body(pdf as Uint8Array<ArrayBuffer>, 200, {
     "Content-Type": "application/pdf",
     "Content-Disposition": `attachment; filename="prontuario-${c.req.param("id")}.pdf"`,
   });
 });
-app.get("/busca", (c) => {
+app.get("/busca", async (c) => {
   const q = c.req.query("q") ?? "";
   // O termo buscado NÃO é registrado: só que houve uma busca.
-  if (q.trim().length >= 2) srv.registrarAcesso(db(c), ctx(c), "buscou", null, agora());
-  return c.json(srv.buscar(c.get("banco").sqlite, q));
+  if (q.trim().length >= 2) await srv.registrarAcesso(db(c), ctx(c), "buscou", null, agora());
+  return c.json(await srv.buscar(db(c), q));
 });
 
 // ── Registro de acesso ───────────────────────────────────────
@@ -260,17 +304,17 @@ app.get("/busca", (c) => {
 app.post("/acessos", async (c) => {
   exigirClinico(c);
   const { pacienteId } = z.object({ acao: z.literal("abriu_ficha"), pacienteId: z.string().min(1) }).parse(await c.req.json());
-  srv.registrarAcesso(db(c), ctx(c), "abriu_ficha", pacienteId, agora());
+  await srv.registrarAcesso(db(c), ctx(c), "abriu_ficha", pacienteId, agora());
   return ok(c);
 });
-app.get("/acessos", (c) => {
+app.get("/acessos", async (c) => {
   if (ctx(c).papel !== "dono") throw new srv.ErroDominio(403, "Só o dono vê o registro de acesso.");
-  return c.json(srv.listarAcessos(db(c), ctx(c).consultorioId));
+  return c.json(await srv.listarAcessos(db(c), ctx(c).consultorioId));
 });
 
 app.put("/configuracoes/moedas", async (c) => {
   const { moedas } = z.object({ moedas: z.array(z.enum(MOEDAS)) }).parse(await c.req.json());
-  srv.definirMoedas(db(c), moedas, ctx(c).consultorioId);
+  await srv.definirMoedas(db(c), moedas, ctx(c).consultorioId);
   return ok(c);
 });
 
@@ -280,34 +324,41 @@ app.post("/cotacoes", async (c) => {
   const e = z
     .object({ data: z.iso.date(), moeda: z.enum(["USD", "EUR"]), taxa: z.number().int().positive("Cotação inválida") })
     .parse(await c.req.json());
-  srv.definirCotacao(db(c), e);
+  await srv.definirCotacao(db(c), e);
   return ok(c);
 });
-app.delete("/cotacoes/:moeda/:data", (c) => {
+app.delete("/cotacoes/:moeda/:data", async (c) => {
   const moeda = z.enum(["USD", "EUR"]).parse(c.req.param("moeda"));
-  srv.excluirCotacao(db(c), moeda, z.iso.date().parse(c.req.param("data")));
+  await srv.excluirCotacao(db(c), moeda, z.iso.date().parse(c.req.param("data")));
   return ok(c);
 });
 /** Atualiza do Banco Central as moedas ligadas, desde o primeiro movimento (ou 1 ano). */
 app.post("/cotacoes/atualizar", async (c) => {
-  const banco = db(c);
+  const executar = c.get("executar");
   const hoje = srv.hojeCivil(agora());
+  const umAno = `${Number(hoje.slice(0, 4)) - 1}${hoje.slice(4)}`;
+  const buscas = await executar(async (db) => {
+    const lista: { moeda: "USD" | "EUR"; desde: string }[] = [];
+    for (const moeda of await srv.moedasAtivas(db, ctx(c).consultorioId)) {
+      if (moeda !== "BRL") lista.push({ moeda, desde: (await srv.primeiraDataNaMoeda(db, moeda)) ?? umAno });
+    }
+    return lista;
+  });
   let novas = 0;
-  for (const moeda of srv.moedasAtivas(banco, ctx(c).consultorioId).filter((m): m is "USD" | "EUR" => m !== "BRL")) {
-    const umAno = `${Number(hoje.slice(0, 4)) - 1}${hoje.slice(4)}`;
-    const desde = srv.primeiraDataNaMoeda(banco, moeda) ?? umAno;
-    novas += srv.gravarCotacoesBcb(banco, await srv.buscarPtax(moeda, desde < umAno ? desde : umAno, hoje));
+  for (const { moeda, desde } of buscas) {
+    const cotacoes = await srv.buscarPtax(moeda, desde < umAno ? desde : umAno, hoje);
+    novas += await executar((db) => srv.gravarCotacoesBcb(db, cotacoes));
   }
   return ok(c, { novas });
 });
 
 app.put("/configuracoes/horario-atendimento", async (c) => {
-  srv.definirHorarioAtendimento(db(c), horarioAtendimentoSchema.parse(await c.req.json()), ctx(c).consultorioId);
+  await srv.definirHorarioAtendimento(db(c), horarioAtendimentoSchema.parse(await c.req.json()), ctx(c).consultorioId);
   return ok(c);
 });
 
 app.put("/configuracoes/mensagens", async (c) => {
-  srv.definirMensagens(db(c), mensagensSchema.parse(await c.req.json()), ctx(c).consultorioId);
+  await srv.definirMensagens(db(c), mensagensSchema.parse(await c.req.json()), ctx(c).consultorioId);
   return ok(c);
 });
 
@@ -321,33 +372,33 @@ app.post("/contas", async (c) => {
       tipo: z.enum(TIPOS_CONTA),
     })
     .parse(await c.req.json());
-  return ok(c, { id: srv.criarConta(db(c), e) });
+  return ok(c, { id: await srv.criarConta(db(c), e) });
 });
 
 // ── Finanças (lançamentos) ───────────────────────────────────
 
-app.post("/lancamentos", async (c) => ok(c, { id: srv.criarLancamento(db(c), lancamentoEntradaSchema.parse(await c.req.json())) }));
+app.post("/lancamentos", async (c) => ok(c, { id: await srv.criarLancamento(db(c), lancamentoEntradaSchema.parse(await c.req.json())) }));
 app.patch("/lancamentos/:id", async (c) => {
-  srv.atualizarLancamento(db(c), c.req.param("id"), lancamentoPatchSchema.parse(await c.req.json()));
+  await srv.atualizarLancamento(db(c), c.req.param("id"), lancamentoPatchSchema.parse(await c.req.json()));
   return ok(c);
 });
-app.delete("/lancamentos/:id", (c) => {
-  srv.excluirLancamento(db(c), c.req.param("id"));
+app.delete("/lancamentos/:id", async (c) => {
+  await srv.excluirLancamento(db(c), c.req.param("id"));
   return ok(c);
 });
 app.post("/lancamentos/fixos", async (c) => {
   const { mes } = z.object({ mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mês inválido") }).parse(await c.req.json());
-  return ok(c, { criados: srv.lancarFixos(db(c), mes) });
+  return ok(c, { criados: await srv.lancarFixos(db(c), mes) });
 });
 
 // ── Compromissos (agenda) ────────────────────────────────────
 
-app.post("/compromissos", async (c) => ok(c, { id: srv.criarCompromisso(db(c), compromissoEntradaSchema.parse(await c.req.json())) }));
+app.post("/compromissos", async (c) => ok(c, { id: await srv.criarCompromisso(db(c), compromissoEntradaSchema.parse(await c.req.json())) }));
 app.patch("/compromissos/:id", async (c) =>
-  ok(c, { id: srv.alterarCompromisso(db(c), c.req.param("id"), compromissoAlteracaoSchema.parse(await c.req.json())) }),
+  ok(c, { id: await srv.alterarCompromisso(db(c), c.req.param("id"), compromissoAlteracaoSchema.parse(await c.req.json())) }),
 );
 app.post("/compromissos/:id/excluir", async (c) => {
-  srv.excluirCompromisso(db(c), c.req.param("id"), compromissoExclusaoSchema.parse(await c.req.json()));
+  await srv.excluirCompromisso(db(c), c.req.param("id"), compromissoExclusaoSchema.parse(await c.req.json()));
   return ok(c);
 });
 
@@ -356,21 +407,21 @@ app.post("/compromissos/:id/excluir", async (c) => {
 /** Adaptador do Google: simulado aqui; a 6.6 troca pelo da Calendar API. */
 export const adaptadorGoogle = google.adaptadorSimulado();
 
-app.get("/integracoes/google", (c) => c.json(google.estadoIntegracao(db(c), ctx(c))));
+app.get("/integracoes/google", async (c) => c.json(await google.estadoIntegracao(db(c), ctx(c))));
 app.get("/integracoes/google/calendarios", (c) => c.json(google.CALENDARIOS_SIMULADOS));
-app.post("/integracoes/google/conectar", (c) => {
-  google.conectar(db(c), ctx(c), agora());
+app.post("/integracoes/google/conectar", async (c) => {
+  await google.conectar(db(c), ctx(c), agora());
   return ok(c);
 });
 app.put("/integracoes/google", async (c) => {
   const e = z.object({ tituloSessao: z.enum(TITULOS_SESSAO).optional(), calendarioId: z.string().min(1).optional() }).parse(await c.req.json());
-  google.configurar(db(c), ctx(c), e, agora());
+  await google.configurar(db(c), ctx(c), e, agora());
   return ok(c);
 });
-app.post("/integracoes/google/sincronizar", async (c) => ok(c, await google.processarFila(db(c), ctx(c), adaptadorGoogle, agora())));
+app.post("/integracoes/google/sincronizar", async (c) => ok(c, await google.processarFila(c.get("executar"), ctx(c), adaptadorGoogle, agora())));
 app.post("/integracoes/google/desconectar", async (c) => {
   const { apagarEventos } = z.object({ apagarEventos: z.boolean().default(false) }).parse(await c.req.json());
-  return ok(c, await google.desconectar(db(c), ctx(c), adaptadorGoogle, apagarEventos));
+  return ok(c, await google.desconectar(c.get("executar"), ctx(c), adaptadorGoogle, apagarEventos));
 });
 
 // ── Backup cifrado ───────────────────────────────────────────
@@ -378,23 +429,21 @@ app.post("/integracoes/google/desconectar", async (c) => {
 /** Senha do backup: separada do PIN, porque o arquivo sai da máquina (ex.: Drive). */
 const senhaBackupSchema = z.string().min(10, "A senha do backup precisa de pelo menos 10 caracteres");
 
-app.get("/backup", (c) => {
-  const info = backup.infoBackup(c.get("banco"));
+app.get("/backup", async (c) => {
+  const info = await backup.infoBackup(c.get("dono"));
   const pasta = c.req.query("pasta") || info.pasta;
   return c.json({ ...info, pasta, snapshots: pasta ? backup.listar(pasta) : [] });
 });
 
 app.post("/backup/exportar", async (c) => {
   const e = z.object({ pasta: z.string().min(1, "Escolha a pasta"), senha: senhaBackupSchema }).parse(await c.req.json());
-  return ok(c, backup.exportar(c.get("banco"), e.pasta, e.senha));
+  return ok(c, await backup.exportar(c.get("dono"), e.pasta, e.senha));
 });
 
 app.post("/backup/importar", async (c) => {
   const e = z
     .object({ pasta: z.string().min(1), arquivo: z.string().min(1), senha: z.string().min(1, "Digite a senha do backup") })
     .parse(await c.req.json());
-  const novo = backup.prepararImportacao(e.pasta, e.arquivo, e.senha);
-  const copia = backup.backupLocalAntes(c.get("banco"));
-  trocarBanco(() => backup.substituirArquivo(novo));
-  return ok(c, { copiaAnterior: copia });
+  const novo = backup.lerCofreDaPasta(e.pasta, e.arquivo, e.senha);
+  return ok(c, { copiaAnterior: await backup.substituirTudo(c.get("dono"), novo) });
 });

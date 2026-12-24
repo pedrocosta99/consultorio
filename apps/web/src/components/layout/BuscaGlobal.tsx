@@ -25,7 +25,7 @@ export function BuscaGlobal({ aberta, aoMudar }: { aberta: boolean; aoMudar: (v:
   const [termo, setTermo] = useState("");
   const [achados, setAchados] = useState<ResultadoBusca[]>([]);
 
-  // Busca de texto completo nas notas e pontos fixos (FTS5 na API), com pequena espera.
+  // Busca de texto completo nas notas e pontos fixos (tsvector na API), com pequena espera.
   useEffect(() => {
     const q = termo.trim();
     if (q.length < 2) {

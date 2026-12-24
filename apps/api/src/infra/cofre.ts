@@ -3,7 +3,8 @@
  *
  *   "CONSULTORIO-COFRE\n" | u32 tamanho do cabeçalho | cabeçalho JSON | dados cifrados | tag GCM (16 bytes)
  *
- * Os dados são o banco SQLite compactado (gzip) e cifrado com AES-256-GCM. A chave
+ * Os dados são o conteúdo do banco em JSON (ver despejo.ts; nos arquivos até a Fase 6.1, um
+ * banco SQLite) compactado (gzip) e cifrado com AES-256-GCM. A chave
  * vem da senha via scrypt (sal aleatório por arquivo). O cabeçalho é público
  * (versão, dispositivo, data, tamanho), mas entra como "additional data" do GCM:
  * qualquer alteração nele invalida o arquivo.

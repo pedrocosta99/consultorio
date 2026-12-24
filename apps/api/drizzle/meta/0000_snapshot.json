@@ -1,169 +1,742 @@
 {
-  "version": "6",
-  "dialect": "sqlite",
-  "id": "f4f068c4-d0aa-4fd4-b5a7-a557c2b5ff72",
+  "id": "1e05b2c4-4f6e-402e-9a44-a3e44456c47c",
   "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
   "tables": {
-    "contas": {
-      "name": "contas",
+    "public.acessos": {
+      "name": "acessos",
+      "schema": "",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "acessos_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "acao": {
+          "name": "acao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paciente_id": {
+          "name": "paciente_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "em": {
+          "name": "em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "acessos_em": {
+          "name": "acessos_em",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "acessos_consultorio_id_consultorios_id_fk": {
+          "name": "acessos_consultorio_id_consultorios_id_fk",
+          "tableFrom": "acessos",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.compromissos": {
+      "name": "compromissos",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
         "id": {
           "name": "id",
           "type": "text",
           "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "nome": {
-          "name": "nome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "instituicao": {
-          "name": "instituicao",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "pais": {
-          "name": "pais",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "moeda": {
-          "name": "moeda",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "tipo": {
           "name": "tipo",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
-        "ativa": {
-          "name": "ativa",
+        "titulo": {
+          "name": "titulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria": {
+          "name": "categoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inicio": {
+          "name": "inicio",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "duracao_min": {
+          "name": "duracao_min",
           "type": "integer",
           "primaryKey": false,
+          "notNull": true
+        },
+        "fuso": {
+          "name": "fuso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recorrencia": {
+          "name": "recorrencia",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": true
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "compromissos_inicio": {
+          "name": "compromissos_inicio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "inicio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "compromissos_consultorio_id_consultorios_id_fk": {
+          "name": "compromissos_consultorio_id_consultorios_id_fk",
+          "tableFrom": "compromissos",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.compromissos_excecoes": {
+      "name": "compromissos_excecoes",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "compromisso_id": {
+          "name": "compromisso_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cancelado": {
+          "name": "cancelado",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "inicio": {
+          "name": "inicio",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duracao_min": {
+          "name": "duracao_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "titulo": {
+          "name": "titulo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "compromissos_excecoes_consultorio": {
+          "name": "compromissos_excecoes_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "compromissos_excecoes_consultorio_id_consultorios_id_fk": {
+          "name": "compromissos_excecoes_consultorio_id_consultorios_id_fk",
+          "tableFrom": "compromissos_excecoes",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "compromissos_excecoes_compromisso_id_compromissos_id_fk": {
+          "name": "compromissos_excecoes_compromisso_id_compromissos_id_fk",
+          "tableFrom": "compromissos_excecoes",
+          "tableTo": "compromissos",
+          "columnsFrom": [
+            "compromisso_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "compromissos_excecoes_compromisso_id_data_pk": {
+          "name": "compromissos_excecoes_compromisso_id_data_pk",
+          "columns": [
+            "compromisso_id",
+            "data"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.configuracoes": {
+      "name": "configuracoes",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "moedas": {
+          "name": "moedas",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "mensagens": {
+          "name": "mensagens",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "horario_atendimento": {
+          "name": "horario_atendimento",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "configuracoes_consultorio_id_consultorios_id_fk": {
+          "name": "configuracoes_consultorio_id_consultorios_id_fk",
+          "tableFrom": "configuracoes",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.consultorios": {
+      "name": "consultorios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fuso": {
+          "name": "fuso",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moeda_principal": {
+          "name": "moeda_principal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'BRL'"
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "id = current_setting('app.consultorio_id', true)",
+          "withCheck": "id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
-    "contratos": {
-      "name": "contratos",
+    "public.contas": {
+      "name": "contas",
+      "schema": "",
       "columns": {
+        "ordem": {
+          "name": "ordem",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "contas_ordem_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
         "id": {
           "name": "id",
           "type": "text",
           "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
-        "paciente_id": {
-          "name": "paciente_id",
+        "nome": {
+          "name": "nome",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
-        "dias_semana": {
-          "name": "dias_semana",
+        "instituicao": {
+          "name": "instituicao",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
-        "horario": {
-          "name": "horario",
+        "pais": {
+          "name": "pais",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "duracao_min": {
-          "name": "duracao_min",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "valor_centavos": {
-          "name": "valor_centavos",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "moeda": {
           "name": "moeda",
           "type": "text",
           "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ativa": {
+          "name": "ativa",
+          "type": "boolean",
+          "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
+          "default": true
+        }
+      },
+      "indexes": {
+        "contas_consultorio": {
+          "name": "contas_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "contas_consultorio_id_consultorios_id_fk": {
+          "name": "contas_consultorio_id_consultorios_id_fk",
+          "tableFrom": "contas",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.contratos": {
+      "name": "contratos",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "paciente_id": {
+          "name": "paciente_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "dias_semana": {
+          "name": "dias_semana",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "horario": {
+          "name": "horario",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "horarios_dia": {
+          "name": "horarios_dia",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duracao_min": {
+          "name": "duracao_min",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor_centavos": {
+          "name": "valor_centavos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moeda": {
+          "name": "moeda",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "cobranca": {
           "name": "cobranca",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "politica_faltas": {
           "name": "politica_faltas",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
           "default": "''"
         },
         "vigente_de": {
           "name": "vigente_de",
-          "type": "text",
+          "type": "date",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "vigente_ate": {
           "name": "vigente_ate",
-          "type": "text",
+          "type": "date",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": false
         },
         "criado_em": {
           "name": "criado_em",
-          "type": "text",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+          "default": "now()"
         }
       },
       "indexes": {
         "contratos_paciente": {
           "name": "contratos_paciente",
           "columns": [
-            "paciente_id"
+            {
+              "expression": "paciente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": false
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "contratos_consultorio": {
+          "name": "contratos_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "contratos_consultorio_id_consultorios_id_fk": {
+          "name": "contratos_consultorio_id_consultorios_id_fk",
+          "tableFrom": "contratos",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "contratos_paciente_id_pacientes_id_fk": {
           "name": "contratos_paciente_id_pacientes_id_fk",
           "tableFrom": "contratos",
@@ -180,188 +753,1243 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
-    "feriados": {
-      "name": "feriados",
+    "public.cotacoes": {
+      "name": "cotacoes",
+      "schema": "",
       "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
         "data": {
           "name": "data",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
         },
-        "descricao": {
-          "name": "descricao",
+        "moeda": {
+          "name": "moeda",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
+        },
+        "taxa": {
+          "name": "taxa",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fonte": {
+          "name": "fonte",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "meta_sistema": {
-      "name": "meta_sistema",
-      "columns": {
-        "chave": {
-          "name": "chave",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "valor": {
-          "name": "valor",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+      "foreignKeys": {
+        "cotacoes_consultorio_id_consultorios_id_fk": {
+          "name": "cotacoes_consultorio_id_consultorios_id_fk",
+          "tableFrom": "cotacoes",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "cotacoes_consultorio_id_data_moeda_pk": {
+          "name": "cotacoes_consultorio_id_data_moeda_pk",
+          "columns": [
+            "consultorio_id",
+            "data",
+            "moeda"
+          ]
+        }
+      },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
-    "pacientes": {
-      "name": "pacientes",
+    "public.eventos_agenda": {
+      "name": "eventos_agenda",
+      "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "nome": {
-          "name": "nome",
+        "consultorio_id": {
+          "name": "consultorio_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
+          "default": "current_setting('app.consultorio_id', true)"
         },
-        "apelido": {
-          "name": "apelido",
+        "integracao_id": {
+          "name": "integracao_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "contato": {
-          "name": "contato",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": true
         },
         "origem": {
           "name": "origem",
           "type": "text",
           "primaryKey": false,
+          "notNull": true
+        },
+        "origem_id": {
+          "name": "origem_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "google_evento_id": {
+          "name": "google_evento_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "etag": {
+          "name": "etag",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sincronizado_em": {
+          "name": "sincronizado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "eventos_agenda_consultorio": {
+          "name": "eventos_agenda_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "eventos_agenda_consultorio_id_consultorios_id_fk": {
+          "name": "eventos_agenda_consultorio_id_consultorios_id_fk",
+          "tableFrom": "eventos_agenda",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "eventos_agenda_integracao_id_integracoes_google_id_fk": {
+          "name": "eventos_agenda_integracao_id_integracoes_google_id_fk",
+          "tableFrom": "eventos_agenda",
+          "tableTo": "integracoes_google",
+          "columnsFrom": [
+            "integracao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "eventos_agenda_integracao_id_origem_origem_id_pk": {
+          "name": "eventos_agenda_integracao_id_origem_origem_id_pk",
+          "columns": [
+            "integracao_id",
+            "origem",
+            "origem_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.feriados": {
+      "name": "feriados",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "feriados_consultorio_id_consultorios_id_fk": {
+          "name": "feriados_consultorio_id_consultorios_id_fk",
+          "tableFrom": "feriados",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "feriados_consultorio_id_data_pk": {
+          "name": "feriados_consultorio_id_data_pk",
+          "columns": [
+            "consultorio_id",
+            "data"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.fila_saida": {
+      "name": "fila_saida",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "fila_saida_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "origem": {
+          "name": "origem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origem_id": {
+          "name": "origem_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "processado_em": {
+          "name": "processado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tentativas": {
+          "name": "tentativas",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "erro": {
+          "name": "erro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "fila_saida_pendentes": {
+          "name": "fila_saida_pendentes",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "processado_em",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fila_saida_consultorio_id_consultorios_id_fk": {
+          "name": "fila_saida_consultorio_id_consultorios_id_fk",
+          "tableFrom": "fila_saida",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.integracoes_google": {
+      "name": "integracoes_google",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_google": {
+          "name": "email_google",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calendario_id": {
+          "name": "calendario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "calendario_nome": {
+          "name": "calendario_nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "refresh_token_cifrado": {
+          "name": "refresh_token_cifrado",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "titulo_sessao": {
+          "name": "titulo_sessao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'iniciais'"
+        },
+        "simulada": {
+          "name": "simulada",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "ultimo_sync_em": {
+          "name": "ultimo_sync_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erro": {
+          "name": "erro",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "integracoes_google_pessoa": {
+          "name": "integracoes_google_pessoa",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "usuario_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "integracoes_google_consultorio_id_consultorios_id_fk": {
+          "name": "integracoes_google_consultorio_id_consultorios_id_fk",
+          "tableFrom": "integracoes_google",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.lancamentos": {
+      "name": "lancamentos",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descricao": {
+          "name": "descricao",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "valor_centavos": {
+          "name": "valor_centavos",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "moeda": {
+          "name": "moeda",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "categoria": {
+          "name": "categoria",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fixo": {
+          "name": "fixo",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "serie_id": {
+          "name": "serie_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "lancamentos_data": {
+          "name": "lancamentos_data",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "data",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "lancamentos_serie": {
+          "name": "lancamentos_serie",
+          "columns": [
+            {
+              "expression": "serie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "lancamentos_consultorio_id_consultorios_id_fk": {
+          "name": "lancamentos_consultorio_id_consultorios_id_fk",
+          "tableFrom": "lancamentos",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.membros": {
+      "name": "membros",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "usuario_id": {
+          "name": "usuario_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "papel": {
+          "name": "papel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "membros_consultorio_id_consultorios_id_fk": {
+          "name": "membros_consultorio_id_consultorios_id_fk",
+          "tableFrom": "membros",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "membros_usuario_id_usuarios_id_fk": {
+          "name": "membros_usuario_id_usuarios_id_fk",
+          "tableFrom": "membros",
+          "tableTo": "usuarios",
+          "columnsFrom": [
+            "usuario_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "membros_consultorio_id_usuario_id_pk": {
+          "name": "membros_consultorio_id_usuario_id_pk",
+          "columns": [
+            "consultorio_id",
+            "usuario_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.meta_sistema": {
+      "name": "meta_sistema",
+      "schema": "",
+      "columns": {
+        "chave": {
+          "name": "chave",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "valor": {
+          "name": "valor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.notas": {
+      "name": "notas",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "paciente_id": {
+          "name": "paciente_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sessao_id": {
+          "name": "sessao_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tipo": {
+          "name": "tipo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "texto": {
+          "name": "texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tags": {
+          "name": "tags",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "levar_supervisao": {
+          "name": "levar_supervisao",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "natureza": {
+          "name": "natureza",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supervisao_texto": {
+          "name": "supervisao_texto",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "supervisao_em": {
+          "name": "supervisao_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "criado_por": {
+          "name": "criado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "atualizado_por": {
+          "name": "atualizado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "notas_paciente": {
+          "name": "notas_paciente",
+          "columns": [
+            {
+              "expression": "paciente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notas_sessao": {
+          "name": "notas_sessao",
+          "columns": [
+            {
+              "expression": "sessao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "notas_consultorio": {
+          "name": "notas_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "notas_consultorio_id_consultorios_id_fk": {
+          "name": "notas_consultorio_id_consultorios_id_fk",
+          "tableFrom": "notas",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notas_paciente_id_pacientes_id_fk": {
+          "name": "notas_paciente_id_pacientes_id_fk",
+          "tableFrom": "notas",
+          "tableTo": "pacientes",
+          "columnsFrom": [
+            "paciente_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "notas_sessao_id_sessoes_id_fk": {
+          "name": "notas_sessao_id_sessoes_id_fk",
+          "tableFrom": "notas",
+          "tableTo": "sessoes",
+          "columnsFrom": [
+            "sessao_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.pacientes": {
+      "name": "pacientes",
+      "schema": "",
+      "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "apelido": {
+          "name": "apelido",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contato": {
+          "name": "contato",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origem": {
+          "name": "origem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         },
         "modalidade": {
           "name": "modalidade",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "status": {
           "name": "status",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "inicio_em": {
           "name": "inicio_em",
-          "type": "text",
+          "type": "date",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "fuso": {
           "name": "fuso",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "pontos_fixos": {
           "name": "pontos_fixos",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
           "default": "''"
         },
         "arquivado_em": {
           "name": "arquivado_em",
-          "type": "text",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": false
         },
         "criado_em": {
           "name": "criado_em",
-          "type": "text",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_por": {
+          "name": "criado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "atualizado_por": {
+          "name": "atualizado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
         "pacientes_status": {
           "name": "pacientes_status",
           "columns": [
-            "status"
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": false
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pacientes_consultorio": {
+          "name": "pacientes_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "pacientes_consultorio_id_consultorios_id_fk": {
+          "name": "pacientes_consultorio_id_consultorios_id_fk",
+          "tableFrom": "pacientes",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
-    "pagamento_sessoes": {
+    "public.pagamento_sessoes": {
       "name": "pagamento_sessoes",
+      "schema": "",
       "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
         "pagamento_id": {
           "name": "pagamento_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "sessao_id": {
           "name": "sessao_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         }
       },
       "indexes": {
         "pagamento_sessoes_sessao": {
           "name": "pagamento_sessoes_sessao",
           "columns": [
-            "sessao_id"
+            {
+              "expression": "sessao_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": true
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pagamento_sessoes_consultorio": {
+          "name": "pagamento_sessoes_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "pagamento_sessoes_consultorio_id_consultorios_id_fk": {
+          "name": "pagamento_sessoes_consultorio_id_consultorios_id_fk",
+          "tableFrom": "pagamento_sessoes",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "pagamento_sessoes_pagamento_id_pagamentos_id_fk": {
           "name": "pagamento_sessoes_pagamento_id_pagamentos_id_fk",
           "tableFrom": "pagamento_sessoes",
@@ -391,102 +2019,174 @@
       },
       "compositePrimaryKeys": {
         "pagamento_sessoes_pagamento_id_sessao_id_pk": {
+          "name": "pagamento_sessoes_pagamento_id_sessao_id_pk",
           "columns": [
             "pagamento_id",
             "sessao_id"
-          ],
-          "name": "pagamento_sessoes_pagamento_id_sessao_id_pk"
+          ]
         }
       },
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
-    "pagamentos": {
+    "public.pagamentos": {
       "name": "pagamentos",
+      "schema": "",
       "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
         "id": {
           "name": "id",
           "type": "text",
           "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "paciente_id": {
           "name": "paciente_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "valor_centavos": {
           "name": "valor_centavos",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "moeda": {
           "name": "moeda",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "data": {
           "name": "data",
-          "type": "text",
+          "type": "date",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "meio": {
           "name": "meio",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "conta_id": {
           "name": "conta_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "transacao_id": {
-          "name": "transacao_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": true
         },
         "observacao": {
           "name": "observacao",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
+          "default": "''"
+        },
+        "recibo_em": {
+          "name": "recibo_em",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "recibo_numero": {
+          "name": "recibo_numero",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
           "default": "''"
         },
         "criado_em": {
           "name": "criado_em",
-          "type": "text",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_por": {
+          "name": "criado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "atualizado_por": {
+          "name": "atualizado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
         "pagamentos_paciente": {
           "name": "pagamentos_paciente",
           "columns": [
-            "paciente_id"
+            {
+              "expression": "paciente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": false
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pagamentos_consultorio": {
+          "name": "pagamentos_consultorio",
+          "columns": [
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "pagamentos_consultorio_id_consultorios_id_fk": {
+          "name": "pagamentos_consultorio_id_consultorios_id_fk",
+          "tableFrom": "pagamentos",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "pagamentos_paciente_id_pacientes_id_fk": {
           "name": "pagamentos_paciente_id_pacientes_id_fk",
           "tableFrom": "pagamentos",
@@ -516,108 +2216,185 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     },
-    "sessoes": {
+    "public.sessoes": {
       "name": "sessoes",
+      "schema": "",
       "columns": {
+        "consultorio_id": {
+          "name": "consultorio_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "current_setting('app.consultorio_id', true)"
+        },
         "id": {
           "name": "id",
           "type": "text",
           "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "paciente_id": {
           "name": "paciente_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "contrato_id": {
           "name": "contrato_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": false
         },
         "vaga": {
           "name": "vaga",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
+          "notNull": false
         },
         "inicio": {
           "name": "inicio",
-          "type": "text",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "duracao_min": {
           "name": "duracao_min",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "estado": {
           "name": "estado",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "valor_centavos": {
           "name": "valor_centavos",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "moeda": {
           "name": "moeda",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
+          "notNull": true
         },
         "criado_em": {
           "name": "criado_em",
-          "type": "text",
+          "type": "timestamp(3) with time zone",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))"
+          "default": "now()"
+        },
+        "atualizado_em": {
+          "name": "atualizado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "criado_por": {
+          "name": "criado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "atualizado_por": {
+          "name": "atualizado_por",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
         "sessoes_paciente": {
           "name": "sessoes_paciente",
           "columns": [
-            "paciente_id"
+            {
+              "expression": "paciente_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": false
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "sessoes_inicio": {
           "name": "sessoes_inicio",
           "columns": [
-            "inicio"
+            {
+              "expression": "consultorio_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "inicio",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": false
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "sessoes_vaga": {
           "name": "sessoes_vaga",
           "columns": [
-            "contrato_id",
-            "vaga"
+            {
+              "expression": "contrato_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "vaga",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
           ],
-          "isUnique": true
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "sessoes_consultorio_id_consultorios_id_fk": {
+          "name": "sessoes_consultorio_id_consultorios_id_fk",
+          "tableFrom": "sessoes",
+          "tableTo": "consultorios",
+          "columnsFrom": [
+            "consultorio_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "sessoes_paciente_id_pacientes_id_fk": {
           "name": "sessoes_paciente_id_pacientes_id_fk",
           "tableFrom": "sessoes",
@@ -647,17 +2424,117 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "consultorio_id = current_setting('app.consultorio_id', true)",
+          "withCheck": "consultorio_id = current_setting('app.consultorio_id', true)"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.usuarios": {
+      "name": "usuarios",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "uid_externo": {
+          "name": "uid_externo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nome": {
+          "name": "nome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "criado_em": {
+          "name": "criado_em",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "usuarios_email": {
+          "name": "usuarios_email",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "usuarios_uid": {
+          "name": "usuarios_uid",
+          "columns": [
+            {
+              "expression": "uid_externo",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "do_consultorio": {
+          "name": "do_consultorio",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "consultorio_app"
+          ],
+          "using": "exists (select 1 from membros m where m.usuario_id = usuarios.id and m.consultorio_id = current_setting('app.consultorio_id', true))",
+          "withCheck": "exists (select 1 from membros m where m.usuario_id = usuarios.id and m.consultorio_id = current_setting('app.consultorio_id', true))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": false
     }
   },
-  "views": {},
   "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
   "_meta": {
+    "columns": {},
     "schemas": {},
-    "tables": {},
-    "columns": {}
-  },
-  "internal": {
-    "indexes": {}
+    "tables": {}
   }
 }

@@ -1,18 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import os from "node:os";
-import path from "node:path";
-
 /**
  * Testes visuais (screenshots) + acessibilidade (axe).
  * Sobe API + Vite próprios (portas 8798 e 5174), sem tocar no `pnpm dev` nem no
- * banco real: o banco de teste é temporário, recriado a cada execução, com os
+ * banco real: o banco de teste é um Postgres embutido (PGlite) em memória, com os
  * dados fictícios e o relógio da API fixo no mesmo instante do navegador.
  */
 const PORTA = 5174;
 const PORTA_API = 8798;
 export const AGORA_ISO = "2026-11-04T17:30:00.000Z"; // 14:30 em Brasília
-const BANCO = path.join(os.tmpdir(), "consultorio-e2e", "teste.db");
 
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const mobile = { ...devices["iPhone 13"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, defaultBrowserType: "chromium" as const };
@@ -37,9 +33,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `rm -rf "${path.dirname(BANCO)}" && pnpm --filter @consultorio/api exec tsx src/index.ts`,
+      command: "pnpm --filter @consultorio/api exec tsx src/index.ts",
       url: `http://127.0.0.1:${PORTA_API}/api/health`,
-      env: { API_PORT: String(PORTA_API), CONSULTORIO_DB: BANCO, CONSULTORIO_AGORA: AGORA_ISO },
+      env: { API_PORT: String(PORTA_API), DATABASE_URL: "pglite:memoria", CONSULTORIO_AGORA: AGORA_ISO },
       reuseExistingServer: false,
       timeout: 60_000,
     },

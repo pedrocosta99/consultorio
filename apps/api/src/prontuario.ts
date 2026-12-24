@@ -118,16 +118,15 @@ class Escritor {
 }
 
 export async function gerarProntuario(db: Db, pacienteId: string, opcoes: { pessoais: boolean; agora: Date }): Promise<Uint8Array> {
-  const p = db.select().from(t.pacientes).where(eq(t.pacientes.id, pacienteId)).get();
+  const p = (await db.select().from(t.pacientes).where(eq(t.pacientes.id, pacienteId)))[0];
   if (!p) throw new ErroDominio(404, "Paciente não encontrado");
-  const contratos = db.select().from(t.contratos).where(eq(t.contratos.pacienteId, pacienteId)).orderBy(asc(t.contratos.vigenteDe)).all();
-  const sessoes = db.select().from(t.sessoes).where(eq(t.sessoes.pacienteId, pacienteId)).orderBy(asc(t.sessoes.inicio)).all();
-  const notas = db
+  const contratos = await db.select().from(t.contratos).where(eq(t.contratos.pacienteId, pacienteId)).orderBy(asc(t.contratos.vigenteDe));
+  const sessoes = await db.select().from(t.sessoes).where(eq(t.sessoes.pacienteId, pacienteId)).orderBy(asc(t.sessoes.inicio));
+  const notas = (await db
     .select()
     .from(t.notas)
     .where(eq(t.notas.pacienteId, pacienteId))
-    .orderBy(asc(t.notas.criadoEm))
-    .all()
+    .orderBy(asc(t.notas.criadoEm)))
     .filter((n) => opcoes.pessoais || n.natureza === "documental");
   const sessaoPorId = new Map(sessoes.map((s) => [s.id, s]));
 

@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
-import { abrirBanco } from "./db/conexao";
+import type { Db } from "./db/conexao";
+import { bancoDeTeste } from "./db/teste";
 import { semearFicticio } from "./seed";
 import { gerarProntuario } from "./prontuario";
 import { criarNota } from "./servico";
@@ -8,10 +9,13 @@ import { criarNota } from "./servico";
 const AGORA = new Date("2026-11-04T17:30:00Z");
 
 describe("prontuário em PDF", () => {
-  const { db } = abrirBanco(":memory:");
-  semearFicticio(db, AGORA);
-  criarNota(db, { pacienteId: "p07", texto: "Registro com acentuação: ação, mãe, “aspas” e emoji 🌿", natureza: "documental" });
-  criarNota(db, { pacienteId: "p07", texto: "SEGREDO-PESSOAL", natureza: "pessoal" });
+  let db: Db;
+  beforeAll(async () => {
+    db = await bancoDeTeste();
+    await semearFicticio(db, AGORA);
+    await criarNota(db, { pacienteId: "p07", texto: "Registro com acentuação: ação, mãe, “aspas” e emoji 🌿", natureza: "documental" });
+    await criarNota(db, { pacienteId: "p07", texto: "SEGREDO-PESSOAL", natureza: "pessoal" });
+  });
 
   it("gera um PDF válido, com título e páginas numeradas", async () => {
     const bytes = await gerarProntuario(db, "p07", { pessoais: false, agora: AGORA });

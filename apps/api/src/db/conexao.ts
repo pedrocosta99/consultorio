@@ -1,49 +1,71 @@
+/**
+ * Conexão com o PostgreSQL. `DATABASE_URL` aceita:
+ *
+ *   postgres://…        servidor de verdade (Docker local; Cloud SQL na nuvem)
+ *   pglite:memoria      Postgres embutido, em memória (testes)
+ *   pglite:<pasta>      Postgres embutido, gravado numa pasta
+ */
 import fs from "node:fs";
 import path from "node:path";
-// "better-sqlite3" aqui é um alias para better-sqlite3-multiple-ciphers (package.json):
-// mesma API (o suporte a cifra não é usado desde que o app deixou de ter PIN).
-import Database from "better-sqlite3";
-import type BetterSqlite3 from "better-sqlite3";
-import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { sql } from "drizzle-orm";
+import { migrate as migrarPg } from "drizzle-orm/node-postgres/migrator";
+import { migrate as migrarPglite } from "drizzle-orm/pglite/migrator";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import * as schema from "./schema";
 
-export type Db = BetterSQLite3Database<typeof schema>;
+/** Banco ou transação: o serviço funciona com os dois. */
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 export interface Banco {
-  sqlite: BetterSqlite3.Database;
+  /** Conexão do DONO das tabelas: passa por cima do RLS. Use `noConsultorio` nas requisições. */
   db: Db;
-  caminho: string;
+  fechar: () => Promise<void>;
 }
 
 const PASTA_MIGRACOES = path.resolve(import.meta.dirname, "../../drizzle");
 
-/** Caminho do arquivo do banco (fora do git). */
-export function caminhoBanco(): string {
-  return path.resolve(process.env.CONSULTORIO_DB ?? path.resolve(import.meta.dirname, "../../../../data/consultorio.db"));
-}
-
-const CABECALHO_CLARO = Buffer.from("SQLite format 3\0", "latin1");
-
-/** O arquivo existe e está em claro (sem cifra)? */
-export function arquivoEmClaro(caminho: string): boolean {
-  if (caminho === ":memory:" || !fs.existsSync(caminho)) return false;
-  const fd = fs.openSync(caminho, "r");
-  try {
-    const b = Buffer.alloc(16);
-    return fs.readSync(fd, b, 0, 16, 0) === 16 && b.equals(CABECALHO_CLARO);
-  } finally {
-    fs.closeSync(fd);
+/** Conecta e aplica as migrações pendentes. */
+export async function abrirBanco(url: string): Promise<Banco> {
+  if (url.startsWith("pglite:")) {
+    const [{ PGlite }, { unaccent }, { drizzle }] = await Promise.all([
+      import("@electric-sql/pglite"),
+      import("@electric-sql/pglite/contrib/unaccent"),
+      import("drizzle-orm/pglite"),
+    ]);
+    const destino = url.slice("pglite:".length);
+    if (destino !== "memoria") fs.mkdirSync(path.dirname(path.resolve(destino)), { recursive: true });
+    const cliente = await PGlite.create({ dataDir: destino === "memoria" ? undefined : path.resolve(destino), extensions: { unaccent } });
+    const db = drizzle(cliente, { schema });
+    await migrarPglite(db, { migrationsFolder: PASTA_MIGRACOES });
+    return { db: db as unknown as Db, fechar: () => cliente.close() };
   }
+  const [{ default: pg }, { drizzle }] = await Promise.all([import("pg"), import("drizzle-orm/node-postgres")]);
+  const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 5_000 });
+  // Conexão ociosa que cai (ex.: o Postgres reiniciou): o pool abre outra; sem isto o processo morre.
+  pool.on("error", () => {});
+  const db = drizzle(pool, { schema });
+  try {
+    await migrarPg(db, { migrationsFolder: PASTA_MIGRACOES });
+  } catch (e) {
+    await pool.end();
+    throw e;
+  }
+  return { db: db as unknown as Db, fechar: () => pool.end() };
 }
 
-/** Abre (ou cria) o banco e aplica as migrações pendentes. */
-export function abrirBanco(caminho: string): Banco {
-  if (caminho !== ":memory:") fs.mkdirSync(path.dirname(caminho), { recursive: true });
-  const sqlite: BetterSqlite3.Database = new Database(caminho);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  sqlite.pragma("busy_timeout = 3000");
-  const db = drizzle(sqlite, { schema });
-  migrate(db, { migrationsFolder: PASTA_MIGRACOES });
-  return { sqlite, db, caminho };
+/**
+ * Roda `fn` numa transação que só enxerga o consultório dado: troca para o papel sem posse
+ * das tabelas e define `app.consultorio_id`, usado pelas políticas de RLS. Os dois valem só
+ * até o fim da transação, então a conexão volta limpa para o pool.
+ *
+ * Com `escrita`, as gravações do mesmo consultório entram uma de cada vez. O serviço lê e
+ * depois grava (ex.: "a sessão já está paga?"), e sem isso duas chamadas ao mesmo tempo
+ * poderiam passar pela mesma checagem.
+ */
+export function noConsultorio<T>(db: Db, consultorioId: string, fn: (tx: Db) => Promise<T>, { escrita = true } = {}): Promise<T> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`set local role consultorio_app`);
+    await tx.execute(sql`select set_config('app.consultorio_id', ${consultorioId}, true)`);
+    if (escrita) await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${consultorioId}, 0))`);
+    return fn(tx as unknown as Db);
+  });
 }
