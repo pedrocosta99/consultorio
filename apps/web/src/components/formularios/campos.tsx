@@ -16,22 +16,25 @@ export function Campo({
   ajuda,
   erro,
   className,
+  campo,
   children,
 }: {
   rotulo: string;
   ajuda?: string;
   erro?: string | null;
   className?: string;
+  /** Nome do campo, para o formulário levar o foco até ele quando houver erro. */
+  campo?: string;
   children: (id: string, descricaoId: string | undefined) => ReactNode;
 }) {
   const id = useId();
   const descricaoId = erro || ajuda ? `${id}-d` : undefined;
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)} data-campo={campo}>
       <Label htmlFor={id}>{rotulo}</Label>
       {children(id, descricaoId)}
       {erro ? (
-        <p id={descricaoId} className="text-xs text-destructive">
+        <p id={descricaoId} role="alert" className="text-xs text-destructive">
           {erro}
         </p>
       ) : ajuda ? (
