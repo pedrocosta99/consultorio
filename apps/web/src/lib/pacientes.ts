@@ -1,14 +1,24 @@
-import type { Contrato, Paciente } from "@consultorio/shared";
+import type { Contrato, Paciente, Sessao } from "@consultorio/shared";
 
 const DIAS = ["", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const DIAS_LONGOS = ["", "segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"];
 
+function juntar(l: string[]): string {
+  return l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l.at(-1)}` : (l[0] ?? "");
+}
+
+const temHorariosProprios = (c: Contrato) => c.diasSemana.some((d) => (c.horariosDia?.[String(d)] ?? c.horario) !== c.horario);
+
+/** "08:00", ou "Seg 08:00 e Qui 15:00" quando os dias têm horários diferentes. */
+export function descreverHorarios(c: Contrato): string {
+  return temHorariosProprios(c) ? juntar(c.diasSemana.map((d) => `${DIAS[d]} ${c.horariosDia?.[String(d)] ?? c.horario}`)) : c.horario;
+}
+
 /** "Seg e Qui · 08:00" */
 export function descreverGrade(c: Contrato | undefined): string {
   if (!c) return "Sem horário fixo";
-  const dias = c.diasSemana.map((d) => DIAS[d]);
-  const lista = dias.length > 1 ? `${dias.slice(0, -1).join(", ")} e ${dias.at(-1)}` : dias[0];
-  return `${lista} · ${c.horario}`;
+  if (temHorariosProprios(c)) return descreverHorarios(c);
+  return `${juntar(c.diasSemana.map((d) => DIAS[d]!))} · ${c.horario}`;
 }
 
 /** "1x por semana, às segundas" */
@@ -29,6 +39,11 @@ export function contratoVigente(contratos: Contrato[], pacienteId: string, hoje 
     dele.find((c) => c.vigenteDe > hoje) ??
     dele.find((c) => c.vigenteAte === null)
   );
+}
+
+/** De onde vêm valor e duração sugeridos: o contrato vigente ou, sem ele, a última sessão. */
+export function valorHabitual(contratos: Contrato[], sessoes: Sessao[], pacienteId: string): Contrato | Sessao | undefined {
+  return contratoVigente(contratos, pacienteId) ?? sessoes.filter((s) => s.pacienteId === pacienteId).sort((a, b) => b.inicio.localeCompare(a.inicio))[0];
 }
 
 export const ESTILO_STATUS: Record<Paciente["status"], string> = {

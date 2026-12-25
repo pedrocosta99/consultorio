@@ -42,6 +42,7 @@ import {
   type PagamentoEntrada,
   type Sessao,
   type SessaoAvulsa,
+  type SessoesAvulsas,
   type SessaoPatch,
   type SessaoSeguintes,
   type Contexto,
@@ -52,6 +53,8 @@ import {
   type CompromissoAlteracao,
   type CompromissoEntrada,
   type CompromissoExclusao,
+  type CompromissoVinculo,
+  datasDaRegra,
   diaIso,
   escreverRegra,
   lerRegra,
@@ -507,6 +510,37 @@ export async function criarSessaoAvulsa(db: Db, e: SessaoAvulsa, por: string = U
       ...criacao(por),
     });
   return id;
+}
+
+/** Várias sessões avulsas do mesmo paciente. Horários repetidos no pedido contam uma vez. */
+export async function criarSessoesAvulsas(db: Db, e: SessoesAvulsas, por: string = USUARIO_LOCAL): Promise<string[]> {
+  const { inicios, ...comum } = e;
+  const unicos = [...new Set(inicios.map((i) => new Date(i).toISOString()))].sort();
+  return await db.transaction(async (tx) => {
+    const ids: string[] = [];
+    for (const inicio of unicos) ids.push(await criarSessaoAvulsa(tx as unknown as Db, { ...comum, inicio }, por));
+    return ids;
+  });
+}
+
+/** Exclui sessões avulsas criadas por engano. As que têm nota ou pagamento são histórico e não saem. */
+export async function excluirSessoesAvulsas(db: Db, ids: string[]) {
+  await db.transaction(async (tx) => {
+    const apagadas = await tx.delete(t.sessoes)
+      .where(
+        and(
+          inArray(t.sessoes.id, ids),
+          isNull(t.sessoes.contratoId),
+          inArray(t.sessoes.estado, ["agendada", "cancelada", "remarcada"]),
+          notInArray(t.sessoes.id, sql`(select ${t.pagamentoSessoes.sessaoId} from ${t.pagamentoSessoes})`),
+          notInArray(t.sessoes.id, sql`(select ${t.notas.sessaoId} from ${t.notas} where ${t.notas.sessaoId} is not null)`),
+        ),
+      )
+      .returning({ id: t.sessoes.id });
+    if (apagadas.length !== new Set(ids).size) {
+      throw new ErroDominio(409, "Só dá para excluir sessões avulsas sem registro, nota ou pagamento. As outras podem ser canceladas.");
+    }
+  });
 }
 
 // ── Pacientes ────────────────────────────────────────────────
@@ -1076,6 +1110,29 @@ export async function alterarCompromisso(db: Db, id: string, e: CompromissoAlter
         recorrencia: recorrencia ? escreverRegra({ ...lerRegra(recorrencia), vezes: null }) : null,
       });
     return novoId_;
+  });
+}
+
+/** A ocorrência da data vira uma sessão avulsa do paciente e sai dos compromissos. Devolve o id da sessão. */
+export async function vincularCompromisso(db: Db, id: string, e: CompromissoVinculo, por: string = USUARIO_LOCAL): Promise<string> {
+  return await db.transaction(async (tx) => {
+    const c = existe((await tx.select().from(t.compromissos).where(eq(t.compromissos.id, id)))[0], "Compromisso não encontrado");
+    const dataInicial = chaveDiaNoFuso(Date.parse(c.inicio), c.fuso);
+    const excecao = (await tx
+      .select()
+      .from(t.compromissosExcecoes)
+      .where(and(eq(t.compromissosExcecoes.compromissoId, id), eq(t.compromissosExcecoes.data, e.data))))[0];
+    const datas = c.recorrencia ? datasDaRegra(c.recorrencia, dataInicial, e.data) : [dataInicial];
+    if (!datas.includes(e.data) || excecao?.cancelado) throw new ErroDominio(404, "Este compromisso não acontece nesse dia.");
+    const duracaoMin = excecao?.duracaoMin ?? c.duracaoMin;
+    if (duracaoMin > 240) throw new ErroDominio(409, "Uma sessão pode ter no máximo 240 minutos. Encurte o compromisso antes de vincular.");
+    const sessaoId = await criarSessaoAvulsa(
+      tx as unknown as Db,
+      { pacienteId: e.pacienteId, inicio: excecao?.inicio ?? inicioOriginal(c, e.data), duracaoMin, valor: e.valor },
+      por,
+    );
+    await excluirCompromisso(tx as unknown as Db, id, { alcance: "este", data: e.data });
+    return sessaoId;
   });
 }
 

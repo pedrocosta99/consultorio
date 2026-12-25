@@ -10,7 +10,7 @@ import { FormSessao, type SessaoInicial } from "@/components/formularios/Dialogo
 type Tipo = "sessao" | "compromisso" | "bloqueio";
 
 const DESCRICAO: Record<Tipo, string> = {
-  sessao: "Sessão fora do horário fixo: primeira entrevista, sessão extra, reposição.",
+  sessao: "Ligada a um paciente: uma ou várias, em dias e horas livres.",
   compromisso: "Supervisão, análise pessoal, grupo de estudo, reunião.",
   bloqueio: "Folga, férias ou horário pessoal: aparece só como ocupado.",
 };
@@ -30,7 +30,7 @@ export function DialogoNovoEvento({ inicial, conflito, aoFechar }: { inicial: Se
 
   return (
     <Dialog open={inicial !== null} onOpenChange={(v) => !v && aoFechar()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-serif text-xl font-medium">Novo evento</DialogTitle>
           <DialogDescription>{DESCRICAO[tipo]}</DialogDescription>
@@ -49,13 +49,13 @@ export function DialogoNovoEvento({ inicial, conflito, aoFechar }: { inicial: Se
           aria-label="Tipo de evento"
           className="w-full"
         >
-          <ToggleGroupItem value="sessao" className="flex-1 gap-1.5">
+          <ToggleGroupItem value="sessao" className="min-w-0 flex-1 gap-1.5 max-sm:px-1 max-sm:[&_svg]:hidden">
             <UserRound aria-hidden /> Sessão
           </ToggleGroupItem>
-          <ToggleGroupItem value="compromisso" className="flex-1 gap-1.5">
+          <ToggleGroupItem value="compromisso" className="min-w-0 flex-1 gap-1.5 max-sm:px-1 max-sm:[&_svg]:hidden">
             <CalendarClock aria-hidden /> Compromisso
           </ToggleGroupItem>
-          <ToggleGroupItem value="bloqueio" className="flex-1 gap-1.5">
+          <ToggleGroupItem value="bloqueio" className="min-w-0 flex-1 gap-1.5 max-sm:px-1 max-sm:[&_svg]:hidden">
             <Ban aria-hidden /> Bloqueio
           </ToggleGroupItem>
         </ToggleGroup>

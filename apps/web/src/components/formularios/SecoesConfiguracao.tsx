@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useAvisos } from "@/app/avisos";
 import { useDados } from "@/app/dados";
 import { usePreferencias } from "@/app/preferencias";
+import { BotaoFicticios } from "@/components/BotaoFicticios";
 import { useSessao } from "@/app/sessao";
 import { api } from "@/lib/api";
 import { fmt, noFuso } from "@/lib/datas";
@@ -607,9 +608,7 @@ export function SecaoBackup() {
 
 /** Só aparece com o banco vazio: preenche com os pacientes fictícios para testar o app. */
 export function SecaoFicticios() {
-  const { pacientes, arquivados, mutar } = useDados();
-  const { avisar, avisarErro } = useAvisos();
-  const [enviando, setEnviando] = useState(false);
+  const { pacientes, arquivados } = useDados();
   const { naNuvem } = useSessao();
   if (naNuvem || pacientes.length + arquivados.length > 0) return null;
   return (
@@ -621,19 +620,7 @@ export function SecaoFicticios() {
         <CardDescription>O banco está vazio. Para experimentar o app, carregue pacientes, sessões, pagamentos e notas inventados.</CardDescription>
       </CardHeader>
       <CardContent>
-        <Button
-          variant="outline"
-          disabled={enviando}
-          onClick={() => {
-            setEnviando(true);
-            mutar("POST", "/dados-ficticios")
-              .then(() => avisar("Dados fictícios carregados."))
-              .catch(avisarErro)
-              .finally(() => setEnviando(false));
-          }}
-        >
-          <FlaskConical aria-hidden /> Carregar dados fictícios
-        </Button>
+        <BotaoFicticios />
       </CardContent>
     </Card>
   );

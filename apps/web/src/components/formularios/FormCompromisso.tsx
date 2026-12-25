@@ -14,8 +14,8 @@ import { usePreferencias } from "@/app/preferencias";
 import { instanteEm, nomeFuso } from "@/lib/datas";
 import { Campo, SeletorDias, SeletorSimples } from "./campos";
 
-type Repeticao = "nao" | "dia" | "semana" | "quinzena" | "mes";
-const REPETICOES: Array<readonly [Repeticao, string]> = [
+export type Repeticao = "nao" | "dia" | "semana" | "quinzena" | "mes";
+export const REPETICOES: Array<readonly [Repeticao, string]> = [
   ["nao", "Não se repete"],
   ["dia", "Todo dia"],
   ["semana", "Toda semana"],

@@ -46,19 +46,27 @@ export function iniciais(nome: string): string {
 export interface GradeForm {
   diasSemana: number[];
   horario: string;
+  /** Horário de cada dia ("1".."7"); null = o mesmo em todos. */
+  horariosDia: Record<string, string> | null;
   duracaoMin: string;
   valor: { texto: string; moeda: Moeda };
   cobranca: "sessao" | "mensal";
 }
 
-export const GRADE_PADRAO: GradeForm = { diasSemana: [], horario: "", duracaoMin: "50", valor: { texto: "", moeda: "BRL" }, cobranca: "sessao" };
+export const GRADE_PADRAO: GradeForm = { diasSemana: [], horario: "", horariosDia: null, duracaoMin: "50", valor: { texto: "", moeda: "BRL" }, cobranca: "sessao" };
 
 /** Valida a grade do formulário e devolve a entrada da API (ou o primeiro erro). */
 export function validarGrade(g: GradeForm, vigenteDe: string): { ok: true; dados: ContratoEntrada } | { ok: false; erro: string; campo?: string } {
   const centavos = lerCentavos(g.valor.texto);
+  const doDia = (d: number) => g.horariosDia?.[String(d)] ?? g.horario;
+  const semHorario = g.horariosDia ? g.diasSemana.find((d) => !doDia(d)) : undefined;
+  if (semHorario) return { ok: false, erro: "Informe o horário.", campo: `horario${semHorario}` };
+  const horario = g.horariosDia && g.diasSemana[0] ? doDia(g.diasSemana[0]) : g.horario;
+  const proprios = g.horariosDia ? g.diasSemana.filter((d) => doDia(d) !== horario).map((d) => [String(d), doDia(d)] as const) : [];
   const r = contratoEntradaSchema.safeParse({
     diasSemana: g.diasSemana,
-    horario: g.horario,
+    horario,
+    ...(proprios.length ? { horariosDia: Object.fromEntries(proprios) } : {}),
     duracaoMin: Number(g.duracaoMin),
     valor: { centavos: centavos ?? 0, moeda: g.valor.moeda },
     cobranca: g.cobranca,
@@ -68,7 +76,7 @@ export function validarGrade(g: GradeForm, vigenteDe: string): { ok: true; dados
   const { path, message } = r.error.issues[0]!;
   const campo = String(path[0]);
   if (campo === "valor" && centavos === null) return { ok: false, erro: "Informe o valor da sessão.", campo };
-  if (campo === "horario" && !g.horario) return { ok: false, erro: "Informe o horário.", campo };
+  if (campo === "horario" && !horario) return { ok: false, erro: "Informe o horário.", campo };
   return { ok: false, erro: message, campo };
 }
 
@@ -77,15 +85,45 @@ export interface ErroCampo {
   texto: string;
 }
 
+const NOME_DIA = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+
 export function CamposGrade({ grade, aoMudar, erro }: { grade: GradeForm; aoMudar: (g: GradeForm) => void; erro?: ErroCampo | null }) {
   const erroDe = (campo: string) => (erro?.campo === campo ? erro.texto : null);
+  const porDia = grade.horariosDia;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Campo rotulo="Dias da semana" campo="diasSemana" erro={erroDe("diasSemana")} className="sm:col-span-2">
         {(id) => <SeletorDias id={id} valor={grade.diasSemana} aoMudar={(diasSemana) => aoMudar({ ...grade, diasSemana })} />}
       </Campo>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo rotulo="Horário" campo="horario" erro={erroDe("horario")}>{(id) => <Input id={id} type="time" step={300} value={grade.horario} onChange={(e) => aoMudar({ ...grade, horario: e.target.value })} />}</Campo>
+      {(grade.diasSemana.length > 1 || porDia) && (
+        <div className="flex flex-col gap-3 sm:col-span-2">
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="horario-por-dia" className="text-sm font-normal">
+              Horário diferente em cada dia
+            </Label>
+            <Switch id="horario-por-dia" checked={!!porDia} onCheckedChange={(v) => aoMudar({ ...grade, horariosDia: v ? {} : null })} />
+          </div>
+          {porDia && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {grade.diasSemana.map((d) => (
+                <Campo key={d} rotulo={NOME_DIA[d]!} campo={`horario${d}`} erro={erroDe(`horario${d}`)}>
+                  {(id) => (
+                    <Input
+                      id={id}
+                      type="time"
+                      step={300}
+                      value={porDia[String(d)] ?? grade.horario}
+                      onChange={(e) => aoMudar({ ...grade, horariosDia: { ...porDia, [String(d)]: e.target.value } })}
+                    />
+                  )}
+                </Campo>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+      <div className={cn("grid gap-3", !porDia && "grid-cols-2")}>
+        {!porDia && <Campo rotulo="Horário" campo="horario" erro={erroDe("horario")}>{(id) => <Input id={id} type="time" step={300} value={grade.horario} onChange={(e) => aoMudar({ ...grade, horario: e.target.value })} />}</Campo>}
         <Campo rotulo="Duração (min)" campo="duracaoMin" erro={erroDe("duracaoMin")}>
           {(id) => <Input id={id} type="number" min={5} max={240} value={grade.duracaoMin} onChange={(e) => aoMudar({ ...grade, duracaoMin: e.target.value })} />}
         </Campo>

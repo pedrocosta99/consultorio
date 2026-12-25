@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
-import { CalendarClock, Globe2, NotebookPen, UserRound } from "lucide-react";
+import { CalendarClock, Globe2, NotebookPen, Trash2, UserRound } from "lucide-react";
 import { ROTULO_MODALIDADE, sessaoCobravel, type Sessao } from "@consultorio/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useAvisos } from "@/app/avisos";
 import { useDados } from "@/app/dados";
 import { AcoesSessao } from "@/components/AcoesSessao";
 import { BotaoMensagem } from "@/components/BotaoMensagem";
@@ -43,7 +44,8 @@ export function PainelSessao({
   aoFechar: () => void;
   aoRemarcar: (id: string, diaChave: string, minutos: number) => void;
 }) {
-  const { sessoes, notas, paciente, nomeExibicao, mensagens } = useDados();
+  const { sessoes, notas, paciente, nomeExibicao, mensagens, mutar } = useDados();
+  const { avisar, avisarErro } = useAvisos();
   const s: Sessao | undefined = sessoes.find((x) => x.id === sessaoId);
   const p = s ? paciente(s.pacienteId) : undefined;
   const [data, setData] = useState("");
@@ -171,6 +173,27 @@ export function PainelSessao({
                     <UserRound aria-hidden /> Abrir ficha
                   </Link>
                 </Button>
+                {/* Da grade não se exclui (ela a criaria de novo): cancela-se. Com nota ou pagamento, é histórico. */}
+                {!s.contratoId && (s.estado === "agendada" || s.estado === "cancelada") && !s.pago && !notas.some((n) => n.sessaoId === s.id) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const { pacienteId, inicio, duracaoMin, valor } = s;
+                      mutar("POST", "/sessoes/excluir", { ids: [s.id] })
+                        .then(() => {
+                          aoFechar();
+                          avisar("Sessão excluída.", {
+                            duracaoMs: 8000,
+                            acao: { rotulo: "Desfazer", fazer: () => void mutar("POST", "/sessoes", { pacienteId, inicio, duracaoMin, valor }).catch(avisarErro) },
+                          });
+                        })
+                        .catch(avisarErro);
+                    }}
+                  >
+                    <Trash2 aria-hidden /> Excluir sessão
+                  </Button>
+                )}
               </div>
             </div>
           </>

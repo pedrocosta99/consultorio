@@ -10,6 +10,7 @@ import { somarPorMoeda, useDados } from "@/app/dados";
 import { usePreferencias } from "@/app/preferencias";
 import { AcoesSessao } from "@/components/AcoesSessao";
 import { BotaoMensagem } from "@/components/BotaoMensagem";
+import { PrimeirosPassos, usePrimeirosPassos } from "@/components/PrimeirosPassos";
 import { SheetNota } from "@/components/notas/SheetNota";
 import { mensagemLembrete } from "@/lib/mensagens";
 import { somarNaExibicao, useMoedaExibicao } from "@/lib/financas";
@@ -52,6 +53,7 @@ function Indicador({
 export function PaginaPainel() {
   const { sessoes, pagamentos, notas, carregando, paciente, nomeExibicao, saldoPaciente, pacientes, mensagens, cotacoes } = useDados();
   const alvo = useMoedaExibicao();
+  const guia = usePrimeirosPassos();
   const [notaDe, setNotaDe] = useState<Sessao | null>(null);
   const comNota = useMemo(() => new Set(notas.map((n) => n.sessaoId).filter(Boolean)), [notas]);
   const { fusoPrincipal } = usePreferencias();
@@ -128,8 +130,12 @@ export function PaginaPainel() {
 
       {carregando ? (
         <CarregandoPainel />
+      ) : guia.visivel && !guia.temPaciente ? (
+        // Sem ninguém cadastrado, os números seriam todos zero: só o guia.
+        <PrimeirosPassos />
       ) : (
         <>
+          {guia.visivel && <PrimeirosPassos />}
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Indicador
               titulo="Sessões hoje"

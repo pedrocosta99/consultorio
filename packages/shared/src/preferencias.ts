@@ -20,6 +20,8 @@ export const preferenciasSchema = z.object({
   /** Usado quando `paleta` é "personalizada". */
   corPersonalizada: z.object({ matiz: z.number(), croma: z.number() }),
   tamanhoTexto: z.enum(TAMANHOS_TEXTO),
+  /** A pessoa dispensou os primeiros passos do Painel. */
+  guiaDispensado: z.boolean(),
   /**
    * Finanças: "separada" mostra cada moeda à parte (sem somar); uma moeda converte
    * tudo para ela na exibição, pela cotação do dia de cada movimento.

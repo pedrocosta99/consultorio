@@ -321,6 +321,33 @@ describe("agenda: esta e as seguintes", () => {
     await atualizarSessao(db, id, { duracaoMin: 80 }, AGORA);
     expect((await sessoes()).find((s) => s.id === id)).toMatchObject({ duracaoMin: 80, contratoId: null });
   });
+
+  it("várias avulsas em horários livres; repetidas contam uma vez e a grade nova não as apaga", async () => {
+    const { criarSessoesAvulsas } = await import("./servico");
+    const inicios = [brt("2026-11-13", "17:30"), brt("2026-11-10", "15:00"), brt("2026-11-10", "15:00"), brt("2026-11-10", "19:00")];
+    const ids = await criarSessoesAvulsas(db, { pacienteId: pid, inicios, duracaoMin: 50, valor: dinheiro(20000) });
+    expect(ids).toHaveLength(3);
+    await salvarContrato(db, pid, { ...contrato, diasSemana: [1, 4] }, AGORA);
+    await salvarContrato(db, pid, { ...contrato, diasSemana: [2], vigenteDe: "2026-11-09" }, AGORA);
+    const minhas = (await sessoes()).filter((s) => ids.includes(s.id));
+    expect(minhas.map((s) => s.inicio).sort()).toEqual([brt("2026-11-10", "15:00"), brt("2026-11-10", "19:00"), brt("2026-11-13", "17:30")]);
+    await expect(criarSessoesAvulsas(db, { pacienteId: "p_nao", inicios, duracaoMin: 50, valor: dinheiro(20000) })).rejects.toThrow(ErroDominio);
+  });
+
+  it("excluir avulsas: tudo ou nada, e nunca as da grade nem as pagas", async () => {
+    const { criarSessoesAvulsas, excluirSessoesAvulsas } = await import("./servico");
+    await salvarContrato(db, pid, { ...contrato, diasSemana: [1, 4] }, AGORA);
+    const antes = (await sessoes()).length;
+    const [a, b, c] = await criarSessoesAvulsas(db, { pacienteId: pid, inicios: ["10", "11", "12"].map((d) => brt(`2026-11-${d}`, "15:00")), duracaoMin: 50, valor: dinheiro(20000) });
+    await criarConta(db, { nome: "Conta", instituicao: "Banco", pais: "BR", moeda: "BRL", tipo: "corrente" });
+    await atualizarSessao(db, c!, { estado: "realizada", pago: true }, AGORA);
+    const daGrade = (await sessoes()).find((s) => s.contratoId)!.id;
+    await expect(excluirSessoesAvulsas(db, [a!, c!])).rejects.toThrow(ErroDominio);
+    await expect(excluirSessoesAvulsas(db, [a!, daGrade])).rejects.toThrow(ErroDominio);
+    expect(await sessoes()).toHaveLength(antes + 3);
+    await excluirSessoesAvulsas(db, [a!, b!]);
+    expect(await sessoes()).toHaveLength(antes + 1);
+  });
 });
 
 describe("compromissos", () => {
@@ -337,6 +364,25 @@ describe("compromissos", () => {
     const { ocorrencias } = await import("@consultorio/shared");
     return (await lista()).flatMap((c) => ocorrencias(c, de, ate).map((o) => `${o.data}@${o.inicio.slice(11, 16)}`)).sort();
   };
+
+  it("vincular a um paciente: a ocorrência vira sessão e as outras continuam", async () => {
+    const { criarCompromisso, alterarCompromisso, vincularCompromisso } = await import("./servico");
+    const valor = dinheiro(18000);
+    const id = await criarCompromisso(db, sup);
+    await alterarCompromisso(db, id, { alcance: "este", data: "2026-11-04", inicio: "2026-11-04T14:00:00.000Z" });
+    const s = await vincularCompromisso(db, id, { data: "2026-11-04", pacienteId: pid, valor });
+    expect((await carregarConsultorio(db, AGORA)).sessoes.find((x) => x.id === s)).toMatchObject({ pacienteId: pid, inicio: "2026-11-04T14:00:00.000Z", duracaoMin: 60, estado: "agendada", valor });
+    expect(await datas("2026-11-02", "2026-11-09")).toEqual(["2026-11-02@12:00", "2026-11-09@12:00"]);
+    // De novo, ou num dia em que não acontece: recusa, sem duplicar.
+    await expect(vincularCompromisso(db, id, { data: "2026-11-04", pacienteId: pid, valor })).rejects.toThrow(ErroDominio);
+    await expect(vincularCompromisso(db, id, { data: "2026-11-05", pacienteId: pid, valor })).rejects.toThrow(ErroDominio);
+    // Sem repetição: o compromisso some. Paciente errado: nada muda.
+    const unico = await criarCompromisso(db, { ...sup, recorrencia: null });
+    await expect(vincularCompromisso(db, unico, { data: "2026-11-02", pacienteId: "p_nao", valor })).rejects.toThrow(ErroDominio);
+    expect(await lista()).toHaveLength(2);
+    await vincularCompromisso(db, unico, { data: "2026-11-02", pacienteId: pid, valor });
+    expect(await lista()).toHaveLength(1);
+  });
 
   it("este: vira exceção só daquela ocorrência", async () => {
     const { criarCompromisso, alterarCompromisso } = await import("./servico");

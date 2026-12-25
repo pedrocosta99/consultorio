@@ -1,4 +1,4 @@
-import { Ban, CalendarClock, Pencil, Repeat, Trash2 } from "lucide-react";
+import { Ban, CalendarClock, Pencil, Repeat, Trash2, UserRound } from "lucide-react";
 import { descreverRecorrencia, type Compromisso, type Ocorrencia } from "@consultorio/shared";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -12,6 +12,7 @@ export function PainelCompromisso({
   aoFechar,
   aoEditar,
   aoExcluir,
+  aoVincular,
 }: {
   ocorrencia: Ocorrencia | null;
   compromisso: Compromisso | undefined;
@@ -19,6 +20,7 @@ export function PainelCompromisso({
   aoFechar: () => void;
   aoEditar: () => void;
   aoExcluir: () => void;
+  aoVincular: () => void;
 }) {
   const fim = o ? new Date(Date.parse(o.inicio) + o.duracaoMin * 60_000).toISOString() : null;
   const bloqueio = o?.tipo === "bloqueio";
@@ -62,6 +64,9 @@ export function PainelCompromisso({
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" size="sm" onClick={aoEditar}>
                   <Pencil aria-hidden /> Editar
+                </Button>
+                <Button variant="outline" size="sm" onClick={aoVincular}>
+                  <UserRound aria-hidden /> Vincular a um paciente
                 </Button>
                 <Button variant="outline" size="sm" onClick={aoExcluir}>
                   <Trash2 aria-hidden /> Excluir

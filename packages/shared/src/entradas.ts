@@ -63,6 +63,17 @@ export const sessaoAvulsaSchema = z.object({
 });
 export type SessaoAvulsa = z.infer<typeof sessaoAvulsaSchema>;
 
+/** Máximo de sessões criadas de uma vez. */
+export const MAX_SESSOES_DE_UMA_VEZ = 60;
+
+/** Várias sessões do mesmo paciente em horários livres (sem horário fixo). */
+export const sessoesAvulsasSchema = sessaoAvulsaSchema.omit({ inicio: true }).extend({
+  inicios: z.array(z.iso.datetime()).min(1, "Escolha ao menos uma data").max(MAX_SESSOES_DE_UMA_VEZ, `No máximo ${MAX_SESSOES_DE_UMA_VEZ} sessões por vez`),
+});
+export type SessoesAvulsas = z.infer<typeof sessoesAvulsasSchema>;
+
+export const sessoesExclusaoSchema = z.object({ ids: z.array(z.string().min(1)).min(1).max(MAX_SESSOES_DE_UMA_VEZ) });
+
 export const pagamentoEntradaSchema = z.object({
   pacienteId: z.string().min(1),
   valor: dinheiroSchema.refine((v) => v.centavos > 0, "Valor deve ser maior que zero"),
@@ -226,3 +237,12 @@ export type CompromissoAlteracao = z.infer<typeof compromissoAlteracaoSchema>;
 
 export const compromissoExclusaoSchema = z.object({ alcance: z.enum(ALCANCES), data: dataCivil });
 export type CompromissoExclusao = z.infer<typeof compromissoExclusaoSchema>;
+
+/** Um compromisso (ou uma ocorrência dele) vira sessão de um paciente. */
+export const compromissoVinculoSchema = z.object({
+  /** Data civil original da ocorrência. */
+  data: dataCivil,
+  pacienteId: z.string().min(1, "Escolha o paciente"),
+  valor: dinheiroSchema,
+});
+export type CompromissoVinculo = z.infer<typeof compromissoVinculoSchema>;

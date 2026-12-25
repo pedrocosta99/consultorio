@@ -8,6 +8,7 @@ describe("recarga por recurso", () => {
     expect(recursosAfetados("/pacientes/p_1/contratos")).toEqual(["contratos", "sessoes"]);
     expect(recursosAfetados("/pacientes/p_1")).toContain("pacientes");
     expect(recursosAfetados("/compromissos/c_1/excluir")).toEqual(["compromissos"]);
+    expect(recursosAfetados("/compromissos/c_1/vincular")).toEqual(["compromissos", "sessoes"]);
   });
   it("rota desconhecida (backup, dados fictícios) recarrega tudo", () => {
     expect(recursosAfetados("/backup/importar")).toHaveLength(11);

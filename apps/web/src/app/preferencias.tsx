@@ -16,6 +16,7 @@ const PADRAO: Preferencias = {
   paleta: PALETA_PADRAO.id,
   corPersonalizada: { matiz: PALETA_PADRAO.matiz, croma: PALETA_PADRAO.croma },
   tamanhoTexto: "normal",
+  guiaDispensado: false,
   moedaExibicao: "separada",
 };
 

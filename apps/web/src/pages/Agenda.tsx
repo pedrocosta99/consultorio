@@ -32,6 +32,7 @@ import { DialogoRecorrencia } from "@/components/calendar/DialogoRecorrencia";
 import { GradeHorario, type Fantasma } from "@/components/calendar/GradeHorario";
 import { type SessaoInicial } from "@/components/formularios/DialogoSessao";
 import { FormCompromisso, type ValoresCompromisso } from "@/components/formularios/FormCompromisso";
+import { DialogoVincular } from "@/components/calendar/DialogoVincular";
 import { DialogoNovoEvento } from "@/components/calendar/DialogoNovoEvento";
 import { PainelCompromisso } from "@/components/calendar/PainelCompromisso";
 import { idOcorrencia, lerIdOcorrencia } from "@/components/calendar/BlocoCompromisso";
@@ -107,6 +108,7 @@ export function PaginaAgenda() {
   const [aberta, setAberta] = useState<string | null>(null);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [pendente, setPendente] = useState<Pendente | null>(null);
+  const [vinculando, setVinculando] = useState<Ocorrencia | null>(null);
   const [criando, setCriando] = useState<Fantasma | null>(null);
   const [compromissoAberto, setCompromissoAberto] = useState<string | null>(null);
   const [pendenteC, setPendenteC] = useState<PendenteCompromisso | null>(null);
@@ -553,8 +555,19 @@ export function PaginaAgenda() {
         compromisso={abertoC?.c}
         fusoPrincipal={fusoPrincipal}
         aoFechar={() => setCompromissoAberto(null)}
+        aoVincular={() => abertoC && setVinculando(abertoC.o)}
         aoEditar={() => abertoC && setEditando({ compromisso: abertoC.c, ocorrencia: abertoC.o })}
         aoExcluir={() => abertoC && excluirCompromisso(abertoC.c, abertoC.o).catch((e) => setAviso({ texto: e instanceof Error ? e.message : "Não foi possível excluir." }))}
+      />
+
+      <DialogoVincular
+        ocorrencia={vinculando}
+        aoFechar={() => setVinculando(null)}
+        aoConcluir={(id) => {
+          setVinculando(null);
+          setCompromissoAberto(null);
+          setAberta(id);
+        }}
       />
 
       <Dialog open={editando !== null} onOpenChange={(v) => !v && setEditando(null)}>
@@ -616,7 +629,7 @@ export function PaginaAgenda() {
       {aviso && !pendente && !pendenteC && (
         <div
           role="status"
-          className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border bg-popover px-4 py-3 text-sm shadow-lg"
+          className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-4 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border bg-popover px-4 py-3 text-sm shadow-lg"
         >
           <span className="min-w-0 flex-1">{aviso.texto}</span>
           {aviso.desfazer && (

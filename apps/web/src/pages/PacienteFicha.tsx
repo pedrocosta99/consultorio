@@ -26,7 +26,7 @@ import { AbaNotas, PontosFixos } from "@/components/notas/Notas";
 import { DialogoConfirmacao } from "@/components/formularios/campos";
 import { DialogoPagamento } from "@/components/formularios/DialogoPagamento";
 import { useAvisos } from "@/app/avisos";
-import { contratoVigente, descreverFrequencia, descreverGrade } from "@/lib/pacientes";
+import { contratoVigente, descreverFrequencia, descreverGrade, descreverHorarios } from "@/lib/pacientes";
 import { StatusPaciente } from "./Pacientes";
 
 const ABAS = ["resumo", "sessoes", "pagamentos", "notas"] as const;
@@ -228,7 +228,7 @@ function AbaResumo({ paciente: p, contrato }: { paciente: Paciente; contrato: Co
               <dl className="divide-y">
                 <Linha rotulo="Frequência">{descreverFrequencia(contrato)}</Linha>
                 <Linha rotulo="Horário">
-                  {contrato.horario} · {contrato.duracaoMin} min
+                  {descreverHorarios(contrato)} · {contrato.duracaoMin} min
                 </Linha>
                 <Linha rotulo="Valor por sessão">
                   <Valor valor={contrato.valor} />

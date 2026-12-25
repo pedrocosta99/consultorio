@@ -34,7 +34,7 @@ export function DialogoContrato({ aberto, aoFechar, paciente, atual }: { aberto:
     if (!aberto) return;
     setGrade(
       atual
-        ? { diasSemana: atual.diasSemana, horario: atual.horario, duracaoMin: String(atual.duracaoMin), valor: textoDeDinheiro(atual.valor), cobranca: atual.cobranca }
+        ? { diasSemana: atual.diasSemana, horario: atual.horario, horariosDia: atual.horariosDia ?? null, duracaoMin: String(atual.duracaoMin), valor: textoDeDinheiro(atual.valor), cobranca: atual.cobranca }
         : GRADE_PADRAO,
     );
     setVigenteDe(hoje);

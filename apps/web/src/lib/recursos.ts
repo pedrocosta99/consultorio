@@ -23,6 +23,7 @@ const AFETA: Array<[RegExp, Array<Recurso | "configuracoes">]> = [
   [/^\/contas/, ["contas"]],
   [/^\/configuracoes/, ["configuracoes"]],
   [/^\/lancamentos/, ["lancamentos"]],
+  [/^\/compromissos\/[^/]+\/vincular/, ["compromissos", "sessoes"]],
   [/^\/compromissos/, ["compromissos"]],
   [/^\/cotacoes/, ["cotacoes"]],
 ];

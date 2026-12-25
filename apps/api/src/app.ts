@@ -42,6 +42,9 @@ import {
   reciboEntradaSchema,
   resultadoBuscaSchema,
   sessaoAvulsaSchema,
+  sessoesAvulsasSchema,
+  sessoesExclusaoSchema,
+  compromissoVinculoSchema,
   sessaoPatchSchema,
   sessaoSchema,
   sessaoSeguintesSchema,
@@ -400,6 +403,23 @@ app.openapi(rotaComCorpo("post", "/sessoes", { tag: "Sessões", resumo: "Cria um
   c.json({ ...feito, id: await srv.criarSessaoAvulsa(db(c), c.req.valid("json"), ctx(c).usuarioId) }, 200),
 );
 
+app.openapi(
+  rotaComCorpo("post", "/sessoes/varias", {
+    tag: "Sessões",
+    resumo: "Cria várias sessões avulsas do mesmo paciente",
+    corpo: sessoesAvulsasSchema,
+    resposta: comCampos({ ids: z.array(z.string()) }),
+  }),
+  async (c) => c.json({ ...feito, ids: await srv.criarSessoesAvulsas(db(c), c.req.valid("json"), ctx(c).usuarioId) }, 200),
+);
+app.openapi(
+  rotaComCorpo("post", "/sessoes/excluir", { tag: "Sessões", resumo: "Exclui sessões avulsas sem nota nem pagamento", corpo: sessoesExclusaoSchema, resposta: feitoSchema }),
+  async (c) => {
+    await srv.excluirSessoesAvulsas(db(c), c.req.valid("json").ids);
+    return c.json(feito, 200);
+  },
+);
+
 app.openapi(rotaComCorpo("post", "/pacientes", { tag: "Pacientes", resumo: "Cadastra um paciente", corpo: pacienteEntradaSchema, resposta: criadoSchema }), async (c) =>
   c.json({ ...feito, id: await srv.criarPaciente(db(c), c.req.valid("json"), ctx(c).usuarioId) }, 200),
 );
@@ -619,6 +639,11 @@ app.openapi(
     await srv.excluirCompromisso(db(c), c.req.valid("param").id, c.req.valid("json"));
     return c.json(feito, 200);
   },
+);
+
+app.openapi(
+  rotaComCorpo("post", "/compromissos/{id}/vincular", { tag: "Agenda", resumo: "Transforma esta ocorrência em sessão de um paciente", params: comId, corpo: compromissoVinculoSchema, resposta: criadoSchema }),
+  async (c) => c.json({ ...feito, id: await srv.vincularCompromisso(db(c), c.req.valid("param").id, c.req.valid("json"), ctx(c).usuarioId) }, 200),
 );
 
 // ── Google Agenda (simulado na versão local) ────────────────
