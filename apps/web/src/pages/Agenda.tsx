@@ -401,7 +401,14 @@ export function PaginaAgenda() {
             </Popover>
           </div>
           <h1 className="truncate text-xl font-medium sm:text-2xl" aria-live="polite">
-            {titulo(visao, ref)}
+            {visao === "dia" ? (
+              <>
+                <span className="sm:hidden">{capitalizar(fmt(ref, "EEE, d 'de' MMM"))}</span>
+                <span className="max-sm:hidden">{titulo(visao, ref)}</span>
+              </>
+            ) : (
+              titulo(visao, ref)
+            )}
           </h1>
         </div>
 

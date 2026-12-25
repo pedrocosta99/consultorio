@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { AlarmClock, CalendarCheck2, CalendarDays, CircleDollarSign, Coffee, NotebookPen, Sunrise, TrendingUp, UserX } from "lucide-react";
+import { AlarmClock, CalendarCheck2, CalendarDays, Check, CircleDollarSign, Coffee, NotebookPen, Sunrise, TrendingUp, UserX } from "lucide-react";
 import { endOfWeek, format, startOfWeek } from "date-fns";
 import { sessoesSemRegistro, type Dinheiro, type Sessao } from "@consultorio/shared";
 import { Button } from "@/components/ui/button";
@@ -143,7 +143,7 @@ export function PaginaPainel() {
               }
             >
               {dados.deHoje.length}
-              <span className="ml-2 font-sans text-xs font-normal text-muted-foreground">
+              <span className="ml-2 font-sans text-xs font-normal text-muted-foreground max-sm:hidden">
                 {dados.semana} na semana · {dados.ativos} ativos
               </span>
             </Indicador>
@@ -338,7 +338,8 @@ export function PaginaPainel() {
 function BotaoNota({ sessao, temNota, aoAbrir }: { sessao: Sessao; temNota: boolean; aoAbrir: (s: Sessao) => void }) {
   return (
     <Button size="sm" variant={temNota ? "secondary" : "outline"} onClick={() => aoAbrir(sessao)} title={temNota ? "Continuar a nota desta sessão" : "Escrever a nota desta sessão"}>
-      <NotebookPen aria-hidden /> Nota{temNota && <span className="sr-only"> (escrita)</span>}
+      {temNota ? <Check aria-hidden /> : <NotebookPen className="max-sm:hidden" aria-hidden />} Nota
+      {temNota && <span className="sr-only"> (escrita)</span>}
     </Button>
   );
 }

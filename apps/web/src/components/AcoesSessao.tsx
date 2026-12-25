@@ -27,7 +27,8 @@ export function AcoesSessao({
   const tamanho = compacto ? "sm" : "default";
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-1.5", className)}>
+    // No celular, compacto: sem os ícones de falta e pago, para tudo caber numa linha.
+    <div className={cn("flex flex-wrap items-center gap-1.5", compacto && "max-sm:[&_svg:not(.lucide-check)]:hidden", className)}>
       <Button
         size={tamanho}
         variant={realizada ? "default" : "outline"}

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { usePreferencias } from "@/app/preferencias";
 import { cn } from "@/lib/utils";
+import { BarraInferior } from "./BarraInferior";
 import { BuscaGlobal } from "./BuscaGlobal";
 import { MenuNovo } from "./MenuNovo";
 import { NAVEGACAO } from "./navegacao";
@@ -164,7 +165,7 @@ export function AppShell() {
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="hidden sm:inline-flex lg:hidden"
             aria-label="Abrir menu"
             onClick={() => setMenuAberto(true)}
           >
@@ -188,11 +189,12 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 lg:px-8">
           <Outlet />
         </main>
       </div>
 
+      <BarraInferior aoAbrirMenu={() => setMenuAberto(true)} />
       <BuscaGlobal aberta={buscaAberta} aoMudar={setBuscaAberta} />
     </div>
   );

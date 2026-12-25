@@ -218,7 +218,7 @@ export function EditorNota({
             aplicar(e.key === "b" ? "negrito" : "italico");
           }
         }}
-        placeholder={"Escreva aqui como quiser. Os botões acima formatam o texto.\nCmd+Enter conclui."}
+        placeholder={`Escreva aqui como quiser. Os botões acima formatam o texto.${window.matchMedia("(pointer: coarse)").matches ? "" : "\nCmd+Enter conclui."}`}
         className="w-full resize-none rounded-md border bg-transparent px-3 py-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
       />
       <div className="grid gap-3 sm:grid-cols-2">

@@ -44,7 +44,7 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
   return (
     <AvisosCtx.Provider value={valor}>
       {children}
-      <div className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end">
+      <div className="pointer-events-none fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end">
         {avisos.map((a) => (
           <div
             key={a.id}

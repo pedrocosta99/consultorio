@@ -12,6 +12,7 @@ import {
 } from "@consultorio/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,7 +34,7 @@ type Aba = (typeof ABAS)[number];
 
 export function PaginaPacienteFicha() {
   const { id = "" } = useParams();
-  const { paciente, nomeExibicao, contratos } = useDados();
+  const { paciente, nomeExibicao, contratos, carregando } = useDados();
   const [params, setParams] = useSearchParams();
   const aba = (ABAS as readonly string[]).includes(params.get("aba") ?? "") ? (params.get("aba") as Aba) : "resumo";
   const p = paciente(id);
@@ -42,6 +43,19 @@ export function PaginaPacienteFicha() {
   useEffect(() => {
     if (existe) api("POST", "/acessos", { acao: "abriu_ficha", pacienteId: id }).catch(() => {});
   }, [id, existe]);
+
+  if (!p && carregando) {
+    return (
+      <div aria-busy="true" aria-label="Carregando ficha" className="flex flex-col gap-6">
+        <div className="flex items-center gap-4">
+          <Skeleton className="size-14 rounded-full" />
+          <Skeleton className="h-8 w-48" />
+        </div>
+        <Skeleton className="h-40 rounded-xl" />
+        <Skeleton className="h-64 rounded-xl" />
+      </div>
+    );
+  }
 
   if (!p) {
     return (
@@ -68,13 +82,13 @@ export function PaginaPacienteFicha() {
 
       <header className="mb-6 flex flex-wrap items-center gap-4">
         <PacienteAvatar paciente={p} className="size-14 text-base" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-5rem)]">
           <h1 className="text-2xl font-medium sm:text-3xl">{nomeExibicao(p)}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <StatusPaciente status={p.status} />
             <Badge variant="outline">{ROTULO_ORIGEM[p.origem]}</Badge>
             <Badge variant="outline">{ROTULO_MODALIDADE[p.modalidade]}</Badge>
-            <span className="ml-1">desde {fmt(new Date(p.inicioEm + "T12:00:00"), "MMM 'de' yyyy")}</span>
+            <span className="sm:ml-1">desde {fmt(new Date(p.inicioEm + "T12:00:00"), "MMM 'de' yyyy")}</span>
             {p.fuso !== "America/Sao_Paulo" && (
               <span className="inline-flex items-center gap-1">
                 · <Globe2 className="size-3.5" aria-hidden /> {nomeFuso(p.fuso)} ({offsetFuso(p.fuso)})
