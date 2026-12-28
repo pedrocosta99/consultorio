@@ -497,7 +497,7 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 
 > **Ordem revista em 24 dez 2026:** nada de nuvem por enquanto. Primeiro o app fica pronto, testado e agradável de usar, rodando local e sem custo; as fases 6.4 a 6.6 ficam para o final.
 
-**Fase 6.3b — Versão de teste online** (código pronto em 28 dez 2026; nada criado na nuvem ainda)
+**Fase 6.3b — Versão de teste online** (código pronto em 28 dez 2026; na nuvem, só o banco vazio no Neon)
 
 Para uma pessoa testar pela internet (até 5), **só com dados fictícios**, sem banco pago. Não substitui as fases 6.4 a 6.6: a produção continua no final.
 
@@ -524,7 +524,8 @@ Código, antes de publicar (feito em 28 dez 2026, conferido só localmente):
 
 Na nuvem, só depois de aprovado:
 
-- [ ] Projeto no Neon e senha no Secret Manager
+- [x] Projeto `consultorio-teste` no Neon (28 dez 2026, vazio)
+- [ ] Senha do banco no Secret Manager
 - [ ] Login ligado no `consultorio-stg`, com o endereço do app autorizado
 - [ ] Publicar, com uma conta de serviço que só lê esse segredo, e alerta de orçamento (avisa, não bloqueia)
 - [ ] Testar com uma conta sua: convite, login, agenda, pagamento, nota; e confirmar que um consultório não vê o outro

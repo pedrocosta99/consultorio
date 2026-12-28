@@ -4,7 +4,7 @@ Para até 5 pessoas testarem pela internet, **só com dados fictícios**. O porq
 
 ## Uma vez
 
-1. **Banco.** No Neon, projeto novo `consultorio-teste`, plano grátis, região São Paulo, Postgres 17, tamanho mínimo e máximo de 0,25 CU. Copie o endereço da **conexão direta** (sem `-pooler`). Ele tem a senha: não cole em chat, arquivo ou commit.
+1. **Banco.** Já criado no Neon em 28 dez 2026: projeto `consultorio-teste`, plano grátis, São Paulo, Postgres 17, tamanho fixo de 0,25 CU. No painel, em Connect, escolha o banco `consultorio`, desligue "Connection pooling" e copie o endereço da **conexão direta** (sem `-pooler`). Ele tem a senha: não cole em chat, arquivo ou commit.
 2. **Google Cloud.** `gcloud auth login` e depois `scripts/teste-online.sh preparar`. Ele pede o endereço do banco e o guarda no Secret Manager.
 3. **Login.** No Firebase, projeto `consultorio-stg`, Authentication: ligue "E-mail/senha" e "Google". Em Configurações do projeto, crie um app da Web e copie a `apiKey` (é pública).
 4. **Orçamento.** Em Faturamento, um alerta de US$ 1 para o `consultorio-stg`. Ele avisa, não bloqueia.
