@@ -2,7 +2,8 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { lerConfig } from "./infra/config";
+import { cabecalhosSeguros } from "./infra/cabecalhos";
+import { ambienteDeTeste, lerConfig, lerLogin } from "./infra/config";
 import { log } from "./infra/log";
 import { adaptadorGoogle, app } from "./app";
 import { processarFila, type Executor } from "./agendaGoogle";
@@ -16,6 +17,7 @@ const config = lerConfig();
 
 /** A API em /api; com CONSULTORIO_WEB, também o web compilado (SPA: rotas desconhecidas → index.html). */
 const raiz = new Hono();
+raiz.use("*", cabecalhosSeguros(lerLogin()));
 raiz.route("/", app);
 if (config.web) {
   raiz.use("/*", serveStatic({ root: path.relative(process.cwd(), config.web) }));
@@ -27,8 +29,9 @@ serve({ fetch: raiz.fetch, hostname: config.host, port: config.porta }, (info) =
 });
 
 // Worker da fila do Google Agenda: a cada 15 s, se houver agenda conectada. Na nuvem,
-// quem faz isso é o Cloud Tasks.
-setInterval(async () => {
+// quem faz isso é o Cloud Tasks. Na versão de teste não há agenda conectada, e a consulta
+// impediria o banco de dormir.
+if (!ambienteDeTeste()) setInterval(async () => {
   try {
     const { db } = await bancoAtual();
     // Uma passada por conexão, sempre dentro do consultório dela.

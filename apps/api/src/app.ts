@@ -54,8 +54,8 @@ import {
   type Contexto,
 } from "@consultorio/shared";
 import * as acesso from "./acesso";
-import { lerLogin } from "./infra/config";
-import { dentroDoLimite } from "./infra/limite";
+import { ambienteDeTeste, lerLogin } from "./infra/config";
+import { dentroDoLimite, enderecoDe } from "./infra/limite";
 import { comCampos, comId, documentoOpenApi, feito, feitoSchema, paginacao, paginaDe, pdf, rota, rotaComCorpo } from "./contrato";
 import { sql } from "drizzle-orm";
 import { noConsultorio, type Db } from "./db/conexao";
@@ -115,6 +115,7 @@ app.use("*", async (c, next) => {
 // Com login, toda chamada leva o ID token no Authorization (que o navegador nunca manda sozinho).
 
 const login = lerLogin();
+const teste = ambienteDeTeste();
 /** Com o Identity Platform de verdade: fora desta máquina. */
 const naNuvem = !!login && !login.emulador;
 
@@ -125,11 +126,13 @@ const SEM_CONTA = new Set(["/api/convites/abrir"]);
 const SO_LOCAL = /^\/api\/(backup(\/.*)?|dados-ficticios)$/;
 
 function ipDe(c: Context<Env>): string {
+  let conexao: string | undefined;
   try {
-    return getConnInfo(c).remote.address ?? "?";
+    conexao = getConnInfo(c).remote.address;
   } catch {
-    return "?"; // chamada direta, nos testes
+    // chamada direta, nos testes
   }
+  return enderecoDe(conexao, c.req.header("x-forwarded-for"));
 }
 const limitar = (chave: string, maximo: number) => {
   if (!dentroDoLimite(chave, maximo)) throw new srv.ErroDominio(429, "Muitas tentativas. Espere um minuto e tente de novo.");
@@ -190,8 +193,8 @@ app.get("/pronto", async (c) => {
 app.openapi(rota("get", "/acesso", { tag: "Conta", resumo: "Como entrar neste servidor", publica: true, resposta: modoAcessoSchema }), (c) =>
   c.json(
     login
-      ? { modo: "login" as const, projeto: login.projeto, chave: login.chave, dominio: login.dominio, emulador: login.emulador ? `http://${login.emulador}` : null }
-      : { modo: "local" as const },
+      ? { modo: "login" as const, projeto: login.projeto, chave: login.chave, dominio: login.dominio, teste, emulador: login.emulador ? `http://${login.emulador}` : null }
+      : { modo: "local" as const, teste },
     200,
   ),
 );

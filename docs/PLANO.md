@@ -497,7 +497,7 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 
 > **Ordem revista em 24 dez 2026:** nada de nuvem por enquanto. Primeiro o app fica pronto, testado e agradável de usar, rodando local e sem custo; as fases 6.4 a 6.6 ficam para o final.
 
-**Fase 6.3b — Versão de teste online** (proposta em 28 dez 2026; nada criado ainda)
+**Fase 6.3b — Versão de teste online** (código pronto em 28 dez 2026; nada criado na nuvem ainda)
 
 Para uma pessoa testar pela internet (até 5), **só com dados fictícios**, sem banco pago. Não substitui as fases 6.4 a 6.6: a produção continua no final.
 
@@ -513,16 +513,14 @@ Para uma pessoa testar pela internet (até 5), **só com dados fictícios**, sem
 - **Máximo de 1 instância:** é o freio de gasto do Cloud Run, evita duas migrações ao mesmo tempo e mantém válido o limite de tentativas, que fica na memória.
 - **Conferido em 28 dez:** migrações, carga fictícia e RLS funcionam num Postgres 16 local com um dono sem superusuário, parecido com o do Neon. Falta conferir no próprio Neon.
 
-Código, antes de publicar (local, sem custo):
+Código, antes de publicar (feito em 28 dez 2026, conferido só localmente):
 
-- [ ] Um consultório por pessoa testadora: hoje `pnpm convidar` põe todo mundo no mesmo
-- [ ] Dados fictícios por consultório: os ids dos mocks são fixos e colidem no segundo consultório. A carga entra na criação do convite; `/api/dados-ficticios` continua fechada na nuvem
-- [ ] Aviso fixo na tela: "Ambiente de teste: use só dados fictícios"
-- [ ] Desligar a checagem de 15 s da fila do Google nesse ambiente, para não acordar o banco à toa
-- [ ] Limite de tentativas pelo endereço de quem chama: atrás do Cloud Run, todos podem aparecer com o mesmo
-- [ ] Conexão com o banco exigindo TLS com certificado conferido, e tolerando o tempo de o banco acordar
-- [ ] Imagem menor (sem dependências de desenvolvimento) e cabeçalhos de segurança do navegador
-- [ ] Roteiro de publicação (`docs/TESTE-ONLINE.md`) e um comando que publica
+- [x] `pnpm convidar <e-mail> --teste`: um consultório por pessoa, já com os dados fictícios (ids com o consultório na frente). `/api/dados-ficticios` continua fechada na nuvem
+- [x] `CONSULTORIO_AMBIENTE=teste`: faixa fixa "Ambiente de teste: use só dados fictícios" e sem a checagem de 15 s da fila do Google, que não deixaria o banco dormir
+- [x] Limite de tentativas pelo endereço real de quem chama, também atrás do Cloud Run
+- [x] Banco pela internet só com TLS e certificado conferido; prazo maior para ele acordar
+- [x] Imagem com a API compilada e sem dependências de desenvolvimento (117 MB comprimida); cabeçalhos de segurança do navegador (CSP). O login do Google por essa CSP só dá para conferir na nuvem
+- [x] Roteiro em `docs/TESTE-ONLINE.md` e `scripts/teste-online.sh` (ainda não rodado contra a nuvem)
 
 Na nuvem, só depois de aprovado:
 

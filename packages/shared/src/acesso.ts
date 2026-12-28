@@ -50,14 +50,18 @@ export type CodigoAcesso = (typeof CODIGOS_ACESSO)[number];
  * Como este servidor deixa entrar. "local": abre direto, sem login (só nesta máquina).
  * "login": Identity Platform; a chave do Firebase é pública por natureza.
  */
+/** Versão de teste online: a tela avisa que só cabem dados fictícios. */
+const teste = z.boolean();
+
 export const modoAcessoSchema = z
   .discriminatedUnion("modo", [
-    z.object({ modo: z.literal("local") }),
+    z.object({ modo: z.literal("local"), teste }),
     z.object({
       modo: z.literal("login"),
       projeto: z.string(),
       chave: z.string(),
       dominio: z.string(),
+      teste,
       /** URL do emulador do Firebase Auth (desenvolvimento), ou null. */
       emulador: z.string().nullable(),
     }),

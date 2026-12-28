@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import { migrate as migrarPg } from "drizzle-orm/node-postgres/migrator";
 import { migrate as migrarPglite } from "drizzle-orm/pglite/migrator";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { opcoesBanco } from "../infra/config";
 import * as schema from "./schema";
 
 /** Banco ou transação: o serviço funciona com os dois. */
@@ -39,7 +40,7 @@ export async function abrirBanco(url: string): Promise<Banco> {
     return { db: db as unknown as Db, fechar: () => cliente.close() };
   }
   const [{ default: pg }, { drizzle }] = await Promise.all([import("pg"), import("drizzle-orm/node-postgres")]);
-  const pool = new pg.Pool({ connectionString: url, max: 10, connectionTimeoutMillis: 5_000 });
+  const pool = new pg.Pool({ ...opcoesBanco(url), max: 10 });
   // Conexão ociosa que cai (ex.: o Postgres reiniciou): o pool abre outra; sem isto o processo morre.
   pool.on("error", () => {});
   const db = drizzle(pool, { schema });

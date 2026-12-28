@@ -13,6 +13,8 @@
  *   FIREBASE_CHAVE        chave web do Firebase (pública)
  *   FIREBASE_DOMINIO      domínio do login (padrão <projeto>.firebaseapp.com)
  *   FIREBASE_AUTH_EMULATOR_HOST  emulador do Firebase Auth (desenvolvimento)
+ *   CONSULTORIO_AMBIENTE  "teste": versão online só com dados fictícios (aviso na tela; convites com
+ *                         consultório próprio; sem a fila do Google)
  *   CONSULTORIO_AGORA     fixa o relógio (testes)
  *
  * SIGILO: fora do container, o servidor só escuta no loopback e só fala com um banco da
@@ -72,6 +74,13 @@ export function lerLogin(env: NodeJS.ProcessEnv = process.env): ConfigLogin | nu
   return { projeto, chave: env.FIREBASE_CHAVE, dominio: env.FIREBASE_DOMINIO || `${projeto}.firebaseapp.com`, emulador: null };
 }
 
+/** Versão de teste online, só com dados fictícios. */
+export function ambienteDeTeste(env: NodeJS.ProcessEnv = process.env): boolean {
+  const a = env.CONSULTORIO_AMBIENTE;
+  if (a && a !== "teste") throw new Error('CONSULTORIO_AMBIENTE só aceita "teste".');
+  return a === "teste";
+}
+
 /** URL do banco. Fora do container, recusa um servidor que não seja desta máquina. */
 export function urlBanco(env: NodeJS.ProcessEnv = process.env): string {
   const url = env.DATABASE_URL || BANCO_PADRAO;
@@ -89,6 +98,20 @@ export function urlBanco(env: NodeJS.ProcessEnv = process.env): string {
     throw new Error("DATABASE_URL aponta para outra máquina. Fora do container o banco só pode ser local (regra de sigilo).");
   }
   return url;
+}
+
+/**
+ * Opções da conexão. Com um banco pela internet, o TLS com certificado conferido é obrigatório,
+ * diga o que disser a URL, e o prazo é maior: um banco que dorme sem uso leva uns segundos para acordar.
+ */
+export function opcoesBanco(url: string): { connectionString: string; connectionTimeoutMillis: number; ssl?: { rejectUnauthorized: true } } {
+  const u = new URL(url);
+  // Nome sem ponto é da rede do Docker (o "db" do compose.yaml); "/…" é um socket Unix.
+  const remoto = [u.hostname, ...u.searchParams.getAll("host")].some((h) => /[.:]/.test(h) && !h.startsWith("/") && !LOOPBACK.has(h) && h !== "host.docker.internal");
+  if (!remoto) return { connectionString: url, connectionTimeoutMillis: 5_000 };
+  // O que vem na URL venceria a opção abaixo.
+  for (const p of [...u.searchParams.keys()]) if (/^(ssl.*|uselibpqcompat|channel_binding)$/i.test(p)) u.searchParams.delete(p);
+  return { connectionString: u.toString(), connectionTimeoutMillis: 20_000, ssl: { rejectUnauthorized: true } };
 }
 
 export function pastaDados(env: NodeJS.ProcessEnv = process.env): string {

@@ -28,6 +28,8 @@ interface Ctx {
   simulado: boolean;
   /** Fora desta máquina: sem backup em pasta nem dados fictícios. */
   naNuvem: boolean;
+  /** Versão de teste online: só dados fictícios. */
+  teste: boolean;
   /** Mensagem quando não deu para falar com o servidor (estado "erro"). */
   erro: string | null;
 }
@@ -89,7 +91,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
   }, [comLogin, estado, sair]);
 
   const valor = useMemo<Ctx>(
-    () => ({ estado, sessao, provedor, atualizar, sair, simulado: !comLogin, naNuvem: modo?.modo === "login" && !modo.emulador, erro }),
+    () => ({ estado, sessao, provedor, atualizar, sair, simulado: !comLogin, naNuvem: modo?.modo === "login" && !modo.emulador, teste: !!modo?.teste, erro }),
     [estado, sessao, provedor, atualizar, sair, comLogin, modo, erro],
   );
   return (

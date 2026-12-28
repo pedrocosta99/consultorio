@@ -1,18 +1,35 @@
 /**
  * Dados FICTÍCIOS para testar o app (os mesmos mocks da Etapa 0), gravados no banco.
- * Só é usado quando você escolhe "começar com dados fictícios" ou nos testes visuais.
+ * Só é usado quando você escolhe "começar com dados fictícios", nos testes visuais e nos
+ * consultórios da versão de teste online.
  */
-import { gerarMocks } from "@consultorio/shared";
+import { gerarMocks, type Mocks } from "@consultorio/shared";
 import type { Db } from "./db/conexao";
 import * as t from "./db/schema";
 import { diaDaSemanaIso } from "./dominio/grade";
-import { definirMoedas } from "./servico";
+import { CONSULTORIO_LOCAL, definirMoedas } from "./servico";
 import { chaveDiaNoFuso, FUSO_CONSULTORIO } from "@consultorio/shared";
 
-export async function semearFicticio(db: Db, agora: Date) {
-  const m = gerarMocks(agora);
+/** Os ids são únicos no banco inteiro: fora do consultório local, levam o id do consultório na frente. */
+function comPrefixo(m: Mocks, prefixo: string): Mocks {
+  const p = (id: string) => prefixo + id;
+  return {
+    ...m,
+    pacientes: m.pacientes.map((x) => ({ ...x, id: p(x.id) })),
+    contratos: m.contratos.map((x) => ({ ...x, id: p(x.id), pacienteId: p(x.pacienteId) })),
+    sessoes: m.sessoes.map((x) => ({ ...x, id: p(x.id), pacienteId: p(x.pacienteId) })),
+    pagamentos: m.pagamentos.map((x) => ({ ...x, id: p(x.id), pacienteId: p(x.pacienteId), contaId: p(x.contaId), sessaoIds: x.sessaoIds.map(p) })),
+    notas: m.notas.map((x) => ({ ...x, id: p(x.id), pacienteId: p(x.pacienteId), sessaoId: x.sessaoId && p(x.sessaoId) })),
+    contas: m.contas.map((x) => ({ ...x, id: p(x.id) })),
+    lancamentos: m.lancamentos.map((x) => ({ ...x, id: p(x.id), serieId: x.serieId && p(x.serieId) })),
+    compromissos: m.compromissos.map((x) => ({ ...x, id: p(x.id) })),
+  };
+}
+
+export async function semearFicticio(db: Db, agora: Date, consultorioId = CONSULTORIO_LOCAL) {
+  const m = comPrefixo(gerarMocks(agora), consultorioId === CONSULTORIO_LOCAL ? "" : `${consultorioId}-`);
   // Os fictícios têm pacientes pagando em euro.
-  await definirMoedas(db, [...new Set(m.contratos.map((k) => k.valor.moeda))]);
+  await definirMoedas(db, [...new Set(m.contratos.map((k) => k.valor.moeda))], consultorioId);
   const contratoDoPaciente = new Map(m.contratos.map((k) => [k.pacienteId, k.id]));
   await db.transaction(async (tx) => {
     for (const c of m.contas) await tx.insert(t.contas).values(c);

@@ -12,11 +12,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Campo } from "@/components/formularios/campos";
 import { useSessao, type ResultadoEntrada } from "@/app/sessao";
+import { AvisoTeste } from "@/components/layout/AvisoTeste";
 import { LogoGoogle } from "@/components/LogoGoogle";
 
 function TelaAcesso({ titulo, descricao, icone, children, rodape }: { titulo: string; descricao?: ReactNode; icone?: ReactNode; children: ReactNode; rodape?: ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-4 py-10">
+      <AvisoTeste className="fixed inset-x-0 top-0" />
       <div className="flex items-center gap-2.5">
         <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
           <Leaf className="size-4" aria-hidden />

@@ -171,7 +171,7 @@ function DadosInterno({ children }: { children: ReactNode }) {
 
   // Divulgação: fictícia por enquanto, só com os dados fictícios carregados. Gerada a partir do relógio da API.
   const agoraApi = config.data?.agora;
-  const temCartao = dadosListas.contas.some((c) => c.id === "c-cartao");
+  const temCartao = dadosListas.contas.some((c) => c.id.endsWith("c-cartao"));
   const campanhas = useMemo(() => {
     if (!agoraApi || modo === "vazio" || !temCartao) return [];
     return gerarMocks(new Date(agoraApi)).campanhas;

@@ -226,7 +226,7 @@ describe("na nuvem", () => {
     vi.stubEnv("FIREBASE_CHAVE", "chave");
     const { app: nuvem } = await import("./app");
     const pedir = (m: string, r: string, tk: string | null) => req(m, r, tk, undefined, nuvem as unknown as typeof app, "app.exemplo.com");
-    expect(await pedir("GET", "/acesso", null)).toMatchObject({ status: 200, json: { modo: "login", emulador: null } });
+    expect(await pedir("GET", "/acesso", null)).toMatchObject({ status: 200, json: { modo: "login", emulador: null, teste: false } });
     expect((await pedir("GET", "/pacientes", dona)).status).toBe(401);
     expect((await pedir("POST", "/dados-ficticios", dona)).status).toBe(403);
     expect((await pedir("GET", "/backup", dona)).status).toBe(403);

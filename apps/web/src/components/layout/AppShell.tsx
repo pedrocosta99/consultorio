@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { usePreferencias } from "@/app/preferencias";
 import { cn } from "@/lib/utils";
+import { AvisoTeste } from "./AvisoTeste";
 import { BarraInferior } from "./BarraInferior";
 import { BuscaGlobal } from "./BuscaGlobal";
 import { MenuNovo } from "./MenuNovo";
@@ -161,7 +162,9 @@ export function AppShell() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6">
+        <div className="sticky top-0 z-30">
+        <AvisoTeste />
+        <header className="flex h-14 items-center gap-2 border-b bg-background/85 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/70 sm:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -188,6 +191,7 @@ export function AppShell() {
             <MenuConta />
           </div>
         </header>
+        </div>
 
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pb-6 lg:px-8">
           <Outlet />

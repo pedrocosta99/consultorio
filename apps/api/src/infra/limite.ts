@@ -17,3 +17,12 @@ export function dentroDoLimite(chave: string, maximo: number, agora = Date.now()
   c.n++;
   return c.n <= maximo;
 }
+
+/**
+ * Endereço de quem chama. No Cloud Run a conexão vem sempre do Google, que acrescenta o endereço
+ * real no FIM do X-Forwarded-For (o começo é o que o próprio cliente mandou, então não vale).
+ */
+export function enderecoDe(conexao: string | undefined, encaminhado: string | undefined, noCloudRun = !!process.env.K_SERVICE): string {
+  const real = noCloudRun ? encaminhado?.split(",").at(-1)?.trim() : undefined;
+  return real || conexao || "?";
+}
