@@ -497,6 +497,43 @@ Cinco fases de core, cada uma termina num app que você já usa de verdade. A Fa
 
 > **Ordem revista em 24 dez 2026:** nada de nuvem por enquanto. Primeiro o app fica pronto, testado e agradável de usar, rodando local e sem custo; as fases 6.4 a 6.6 ficam para o final.
 
+**Fase 6.3b — Versão de teste online** (proposta em 28 dez 2026; nada criado ainda)
+
+Para uma pessoa testar pela internet (até 5), **só com dados fictícios**, sem banco pago. Não substitui as fases 6.4 a 6.6: a produção continua no final.
+
+| Peça | Onde | Custo esperado |
+|---|---|---|
+| Banco | Neon, plano grátis, projeto novo em São Paulo (`aws-sa-east-1`) | US$ 0. Sem cartão: se passar do limite, o banco para até o mês seguinte, não cobra |
+| App (API + web, a imagem do `Dockerfile`) | Cloud Run no `consultorio-stg`, São Paulo, mínimo 0 e **máximo 1** instância, endereço `*.run.app` | US$ 0 esperado nesse uso |
+| Login | Identity Platform do `consultorio-stg` (e-mail/senha e Google) | US$ 0 |
+| Senha do banco | Secret Manager | US$ 0 esperado |
+| Imagem do app | Artifact Registry, guardando só as últimas versões | Grátis até 0,5 GB; depois, US$ 0,10 por GB/mês |
+
+- **Limites do Neon grátis:** 1 GB, 5 GB de tráfego e 100 CU-horas por mês. Com o banco travado no menor tamanho (0,25 CU), são cerca de 400 horas ligadas por mês. Ele dorme depois de 5 minutos parado; a primeira abertura do dia demora mais.
+- **Máximo de 1 instância:** é o freio de gasto do Cloud Run, evita duas migrações ao mesmo tempo e mantém válido o limite de tentativas, que fica na memória.
+- **Conferido em 28 dez:** migrações, carga fictícia e RLS funcionam num Postgres 16 local com um dono sem superusuário, parecido com o do Neon. Falta conferir no próprio Neon.
+
+Código, antes de publicar (local, sem custo):
+
+- [ ] Um consultório por pessoa testadora: hoje `pnpm convidar` põe todo mundo no mesmo
+- [ ] Dados fictícios por consultório: os ids dos mocks são fixos e colidem no segundo consultório. A carga entra na criação do convite; `/api/dados-ficticios` continua fechada na nuvem
+- [ ] Aviso fixo na tela: "Ambiente de teste: use só dados fictícios"
+- [ ] Desligar a checagem de 15 s da fila do Google nesse ambiente, para não acordar o banco à toa
+- [ ] Limite de tentativas pelo endereço de quem chama: atrás do Cloud Run, todos podem aparecer com o mesmo
+- [ ] Conexão com o banco exigindo TLS com certificado conferido, e tolerando o tempo de o banco acordar
+- [ ] Imagem menor (sem dependências de desenvolvimento) e cabeçalhos de segurança do navegador
+- [ ] Roteiro de publicação (`docs/TESTE-ONLINE.md`) e um comando que publica
+
+Na nuvem, só depois de aprovado:
+
+- [ ] Projeto no Neon e senha no Secret Manager
+- [ ] Login ligado no `consultorio-stg`, com o endereço do app autorizado
+- [ ] Publicar, com uma conta de serviço que só lê esse segredo, e alerta de orçamento (avisa, não bloqueia)
+- [ ] Testar com uma conta sua: convite, login, agenda, pagamento, nota; e confirmar que um consultório não vê o outro
+- [ ] Convidar a pessoa testadora
+
+Desligar: apagar o serviço no Cloud Run e o projeto no Neon. Como tudo é fictício, não há o que guardar.
+
 **Fase 6.4 — GCP e homologação** (adiada para o final)
 
 - [ ] Organização (Cloud Identity Free) com os dois projetos; política que proíbe chaves de conta de serviço
