@@ -20,6 +20,27 @@ cd "$(dirname "$0")/.."
 g() { gcloud --project "$PROJETO" --quiet "$@"; }
 endereco() { g run services describe "$SERVICO" --region "$REGIAO" --format 'value(status.url)'; }
 
+# Lê o endereço do banco em $url, sem mostrar, e pergunta de novo até vir um que sirva.
+pedir_banco() {
+  # Descarta o que sobrou no teclado (ex.: o Enter de comandos colados juntos).
+  while read -rs -t 1 _; do :; done </dev/tty
+  while true; do
+    printf '\nCole o endereço do banco no Neon e aperte Enter (não aparece na tela): ' >/dev/tty
+    read -rs url </dev/tty
+    echo >/dev/tty
+    # O painel também oferece o comando psql '…': aproveita só o endereço.
+    url="$(printf %s "$url" | grep -oE "postgres(ql)?://[^'\"[:space:]]+" || true)"
+    case "$url" in
+      "") echo "Não veio um endereço. Ele começa com postgresql://" ;;
+      *-pooler.*) echo 'Este é o endereço com "pooler". No painel, em Connect, desligue "Connection pooling" e copie de novo.' ;;
+      *\**) echo "A senha veio escondida (****). No painel, clique em Show password ou use o botão de copiar." ;;
+      postgres*://*:*@*.neon.tech/consultorio | postgres*://*:*@*.neon.tech/consultorio\?*) return ;;
+      *.neon.tech/*) echo 'Faltou a senha ou é outro banco. No painel, em Connect, escolha o banco "consultorio".' ;;
+      *) echo "Este endereço não é do Neon." ;;
+    esac
+  done
+}
+
 preparar() {
   g services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com cloudbuild.googleapis.com identitytoolkit.googleapis.com
   g artifacts repositories describe consultorio --location "$REGIAO" >/dev/null 2>&1 ||
@@ -41,9 +62,7 @@ JSON
 
   g secrets describe "$SEGREDO" >/dev/null 2>&1 || g secrets create "$SEGREDO" --replication-policy automatic
   local url
-  read -rsp "Endereço do banco no Neon (postgresql://…, conexão direta, não aparece ao colar): " url
-  echo
-  [[ "$url" == postgres*://*.neon.tech/* && "$url" != *-pooler.* ]] || { echo "Não parece a conexão direta do Neon."; exit 1; }
+  pedir_banco
   printf %s "$url" | g secrets versions add "$SEGREDO" --data-file=-
   # O app só pode ler este segredo, e mais nada no projeto.
   g secrets add-iam-policy-binding "$SEGREDO" --member "serviceAccount:$CONTA" --role roles/secretmanager.secretAccessor >/dev/null
