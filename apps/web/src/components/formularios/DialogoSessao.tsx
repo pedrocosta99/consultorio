@@ -168,11 +168,11 @@ export function FormSessao({
           )}
         </p>
       )}
-      <div className="grid grid-cols-[minmax(0,1fr)_5.75rem] gap-3 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3 sm:grid-cols-[minmax(0,1fr)_7.5rem]">
         <Campo rotulo="Valor" ajuda="Zero para sessão sem cobrança.">
           {(id, d) => <CampoDinheiro id={id} descricaoId={d} valor={valor} aoMudar={setValor} />}
         </Campo>
-        <Campo rotulo="Duração (min)">
+        <Campo rotulo="Duração (min)" className="max-sm:[&_label]:whitespace-nowrap max-sm:[&_label]:tracking-tight">
           {(id) => <Input id={id} type="number" min={5} max={240} step={5} inputMode="numeric" value={duracao} onChange={(e) => setDuracao(e.target.value)} />}
         </Campo>
       </div>
