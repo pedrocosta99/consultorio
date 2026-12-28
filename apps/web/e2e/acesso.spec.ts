@@ -5,7 +5,7 @@ import { abrir, expect, semViolacoesA11y, test } from "./fixtures";
  * o relógio volta a andar antes de cada interação.
  */
 
-test("?mock=deslogado leva à tela de entrar", async ({ page }) => {
+test("?mock=deslogado leva à tela de entrar", { tag: "@tela" }, async ({ page }) => {
   await page.goto("/?mock=deslogado");
   await expect(page).toHaveURL(/\/entrar/);
   await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();

@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -p .",
     "test:visual": "playwright test",
+    "test:visual:tudo": "TUDO=1 playwright test",
     "test:login": "playwright test -c playwright.login.config.ts"
   },
   "dependencies": {

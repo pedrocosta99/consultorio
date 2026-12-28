@@ -22,8 +22,11 @@ const TELAS: Array<[nome: string, rota: string]> = [
   ["agenda-carregando", "/agenda?mock=carregando"],
 ];
 
+/** As telas de todo dia: rodam sempre. As outras, só com `pnpm test:visual:tudo`. */
+const PRINCIPAIS = new Set(["painel", "agenda-semana", "ficha", "financas", "a-receber", "configuracoes"]);
+
 for (const [nome, rota] of TELAS) {
-  test(`${nome}: screenshot e acessibilidade`, async ({ page }) => {
+  test(`${nome}: screenshot e acessibilidade`, { tag: PRINCIPAIS.has(nome) ? "@tela" : [] }, async ({ page }) => {
     await abrir(page, rota);
     await expect(page).toHaveScreenshot(`${nome}.png`, { fullPage: true });
     await semViolacoesA11y(page);
@@ -64,7 +67,7 @@ test("finanças: tudo em reais (convertido)", async ({ page }) => {
   await semViolacoesA11y(page);
 });
 
-test("registro de acesso: abrir a ficha fica anotado", async ({ page }) => {
+test("registro de acesso: abrir a ficha fica anotado", { tag: "@fluxo" }, async ({ page }) => {
   await abrir(page, "/pacientes/p07");
   await abrir(page, "/configuracoes");
   await page.getByRole("button", { name: "Ver os últimos acessos" }).click();

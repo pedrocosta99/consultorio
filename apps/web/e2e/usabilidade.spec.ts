@@ -13,7 +13,7 @@ test("menu Novo abre o lançamento de entrada ou saída", async ({ page }) => {
   await expect(page.getByRole("dialog", { name: "Novo lançamento" })).toBeVisible();
 });
 
-test("celular: a barra de baixo troca de tela e abre o resto do menu", async ({ page }, info) => {
+test("celular: a barra de baixo troca de tela e abre o resto do menu", { tag: "@celular" }, async ({ page }, info) => {
   test.skip(!info.project.name.startsWith("mobile"), "só no celular");
   await abrir(page, "/");
   const barra = page.getByRole("navigation", { name: "Telas principais" });

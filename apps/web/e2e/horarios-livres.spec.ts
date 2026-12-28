@@ -12,7 +12,7 @@ async function gravar(page: Page, resposta: object) {
   return chamadas;
 }
 
-test("um paciente, várias datas e horas livres, com repetição e desfazer", async ({ page }) => {
+test("um paciente, várias datas e horas livres, com repetição e desfazer", { tag: "@fluxo" }, async ({ page }) => {
   const chamadas = await gravar(page, { ids: ["s_1", "s_2", "s_3", "s_4"] });
   await abrir(page, "/agenda?visao=dia&data=2026-11-07");
   await page.locator("main").click({ position: { x: 5, y: 5 } });
@@ -40,7 +40,7 @@ test("um paciente, várias datas e horas livres, com repetição e desfazer", as
   await expect.poll(() => chamadas[1]).toMatchObject({ caminho: "/api/sessoes/excluir", corpo: { ids: ["s_1", "s_2", "s_3", "s_4"] } });
 });
 
-test("compromisso pode ser vinculado a um paciente", async ({ page }) => {
+test("compromisso pode ser vinculado a um paciente", { tag: "@fluxo" }, async ({ page }) => {
   const chamadas = await gravar(page, { id: "s_9" });
   await abrir(page, "/agenda?visao=dia&data=2026-11-04");
   await page.goto("/agenda?visao=lista&data=2026-11-04");

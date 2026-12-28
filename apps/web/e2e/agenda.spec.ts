@@ -38,7 +38,7 @@ async function ponto(page: Page, dia: string, minuto: number) {
   return { x: coluna.x + coluna.width / 2, y: rotulo.y - 2 + ((minuto % 60) / 60) * pxPorHora + 4 };
 }
 
-test("clicar num horário vazio abre a sessão avulsa já com data e hora", async ({ page }) => {
+test("clicar num horário vazio abre a sessão avulsa já com data e hora", { tag: "@fluxo" }, async ({ page }) => {
   await interceptarGravacoes(page);
   await abrir(page, "/agenda?visao=dia&data=2026-11-07");
   const p = await ponto(page, "2026-11-07", 10 * 60);
@@ -79,7 +79,7 @@ async function sessaoDaGrade(page: Page) {
   return bloco;
 }
 
-test("arrastar uma sessão da grade pergunta o alcance; 'esta e as seguintes' chama a API", async ({ page }) => {
+test("arrastar uma sessão da grade pergunta o alcance; 'esta e as seguintes' chama a API", { tag: "@fluxo" }, async ({ page }) => {
   const chamadas = await interceptarGravacoes(page, { mantidas: 0 });
   await abrir(page, "/agenda?visao=semana&data=2026-11-04");
   const bloco = await sessaoDaGrade(page);

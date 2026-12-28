@@ -36,7 +36,7 @@ test("novo paciente: o erro aparece no campo e leva o foco até ele", async ({ p
   await expect(d.getByLabel("Valor por sessão")).toBeFocused();
 });
 
-test("novo paciente: se o horário falhar, tentar de novo não duplica o cadastro", async ({ page }) => {
+test("novo paciente: se o horário falhar, tentar de novo não duplica o cadastro", { tag: "@fluxo" }, async ({ page }) => {
   let criados = 0;
   let contratos = 0;
   await page.route("**/api/pacientes", (r) => (r.request().method() === "POST" ? (criados++, r.fulfill({ status: 201, json: { id: "p07" } })) : r.continue()));

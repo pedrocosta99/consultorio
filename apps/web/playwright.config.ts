@@ -10,6 +10,13 @@ const PORTA = 5174;
 const PORTA_API = 8798;
 export const AGORA_ISO = "2026-11-04T17:30:00.000Z"; // 14:30 em Brasília
 
+/**
+ * Por padrão, só o essencial (menos de um minuto): as telas principais (@tela) nos dois projetos,
+ * os fluxos que não podem quebrar (@fluxo) no computador e os do celular (@celular).
+ * TUDO=1 roda o resto também, para mudanças visuais grandes.
+ */
+const TUDO = process.env.TUDO === "1";
+
 const desktop = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
 const mobile = { ...devices["iPhone 13"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, defaultBrowserType: "chromium" as const };
 
@@ -26,10 +33,8 @@ export default defineConfig({
     reducedMotion: "reduce",
   },
   projects: [
-    { name: "desktop-claro", use: { ...desktop, colorScheme: "light" } },
-    { name: "desktop-escuro", use: { ...desktop, colorScheme: "dark" } },
-    { name: "mobile-claro", use: { ...mobile, colorScheme: "light" } },
-    { name: "mobile-escuro", use: { ...mobile, colorScheme: "dark" } },
+    { name: "desktop-claro", use: { ...desktop, colorScheme: "light" }, grep: TUDO ? undefined : /@tela|@fluxo/ },
+    { name: "mobile-escuro", use: { ...mobile, colorScheme: "dark" }, grep: TUDO ? undefined : /@tela|@celular/ },
   ],
   webServer: [
     {

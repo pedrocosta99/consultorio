@@ -29,7 +29,7 @@ docs/PLANO.md      plano do produto
 - Logs: use `log()` de `apps/api/src/infra/log.ts` (JSON); nunca corpo, query, nomes ou ids de pacientes.
 - `pnpm test` roda o Vitest (unitários em `packages/*/src/**/*.test.ts` e `apps/*/src/**`)
 - `pnpm typecheck` roda o `tsc` em todos os pacotes
-- `pnpm test:visual` roda Playwright (screenshots em 1440/390 px, claro/escuro) + axe
+- `pnpm test:visual` roda só o essencial no navegador (Playwright + axe; computador claro e celular escuro). Pedido do usuário (28 dez 2026): poucos testes de navegador. Teste novo só ganha `@tela`, `@fluxo` ou `@celular` se for essencial; no dia a dia, rode só os das telas que mudaram (`-g`). `pnpm test:visual:tudo` roda o resto, só em mudança visual grande
 - `pnpm test:visual:update` regrava as baselines. Use só quando a mudança visual for intencional e aprovada.
 - Componentes shadcn: `pnpm dlx shadcn@4.22.2 add <nome>` dentro de `apps/web`. **Depois confira os imports**: o CLI já gerou `import { cn } from "cn"` (pacote npm de terceiros). O certo é `@/lib/utils`.
 
@@ -81,6 +81,8 @@ docs/PLANO.md      plano do produto
 - Papéis em `exigirPapel()` (`app.ts`): `suporte` só consulta e não lê nada clínico; pessoas, convites, registro de acesso, backup e exclusão de paciente são só do `dono`. Rota nova sensível entra ali.
 - O emulador aceita tokens **sem assinatura**: `lerLogin()` só o permite em loopback, fora do container e com projeto `demo-`. Não afrouxe.
 - Backup em pasta e dados fictícios não existem com login de verdade (`SO_LOCAL`): mexem no banco inteiro.
+- Versão de teste online (`CONSULTORIO_AMBIENTE=teste`, `docs/TESTE-ONLINE.md`): só dados fictícios. `pnpm convidar <e-mail> --teste` cria um consultório por pessoa.
+- A CSP fica em `apps/api/src/infra/cabecalhos.ts`: serviço novo no navegador entra ali. O Vite não a usa; confira com o web compilado (`CONSULTORIO_WEB`).
 - Web: `app/provedorFirebase.ts` (carregado só com login) e `app/provedorSimulado.ts` (versão local). Sair recarrega a página, para nada ficar na memória.
 
 ## Google Agenda (simulado até a Fase 6.6)
