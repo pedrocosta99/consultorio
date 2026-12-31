@@ -1,0 +1,10 @@
+# Montagem da imagem no Cloud Build (scripts/teste-online.sh publicar), com uma conta só para isso.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "$_IMAGEM", .]
+images: ["$_IMAGEM"]
+serviceAccount: projects/$PROJECT_ID/serviceAccounts/consultorio-montagem@$PROJECT_ID.iam.gserviceaccount.com
+timeout: 1200s
+options:
+  # Obrigatório com conta própria.
+  logging: CLOUD_LOGGING_ONLY

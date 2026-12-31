@@ -14,6 +14,8 @@ REGIAO=southamerica-east1
 SERVICO=consultorio-teste
 SEGREDO=consultorio-teste-banco
 CONTA="$SERVICO@$PROJETO.iam.gserviceaccount.com"
+MONTAGEM="consultorio-montagem@$PROJETO.iam.gserviceaccount.com"
+FONTES="gs://${PROJETO}_cloudbuild"
 IMAGEM="$REGIAO-docker.pkg.dev/$PROJETO/consultorio/app"
 
 cd "$(dirname "$0")/.."
@@ -69,24 +71,56 @@ JSON
   echo "Pronto. Falta ligar o login no painel (docs/TESTE-ONLINE.md) e publicar."
 }
 
+# Conta que só monta a imagem: lê o código enviado, grava no repositório de imagens e escreve o
+# registro da montagem. Em projetos novos, a conta padrão do Google vem sem permissão nenhuma.
+preparar_montagem() {
+  local nova=""
+  if ! g iam service-accounts describe "$MONTAGEM" >/dev/null 2>&1; then
+    g iam service-accounts create consultorio-montagem --display-name "Montagem da imagem"
+    nova=1
+    sleep 15 # a conta nova demora a ser reconhecida
+  fi
+  g storage buckets describe "$FONTES" >/dev/null 2>&1 || g storage buckets create "$FONTES"
+  g storage buckets add-iam-policy-binding "$FONTES" --member "serviceAccount:$MONTAGEM" --role roles/storage.objectViewer >/dev/null
+  g artifacts repositories add-iam-policy-binding consultorio --location "$REGIAO" --member "serviceAccount:$MONTAGEM" --role roles/artifactregistry.writer >/dev/null
+  g projects add-iam-policy-binding "$PROJETO" --member "serviceAccount:$MONTAGEM" --role roles/logging.logWriter --condition None >/dev/null
+  if [[ -n "$nova" ]]; then
+    echo "Permissões criadas. Esperando 1 minuto para elas valerem…"
+    sleep 60
+  fi
+}
+
 publicar() {
   : "${FIREBASE_CHAVE:?Defina FIREBASE_CHAVE (chave web do Firebase, que é pública)}"
   [[ -z "$(git status --porcelain)" ]] || { echo "Há mudanças sem commit: publique só o que está no git."; exit 1; }
   local versao
   versao="$(git rev-parse --short HEAD)"
-  g builds submit --region "$REGIAO" --tag "$IMAGEM:$versao" .
+  if g artifacts docker images describe "$IMAGEM:$versao" >/dev/null 2>&1; then
+    echo "A imagem $versao já está montada."
+  else
+    preparar_montagem
+    g builds submit --region "$REGIAO" --config scripts/teste-online.build.yaml --substitutions "_IMAGEM=$IMAGEM:$versao" .
+  fi
+  # --no-invoker-iam-check: o endereço abre para qualquer um, e quem barra é o login do app.
   g run deploy "$SERVICO" --region "$REGIAO" --image "$IMAGEM:$versao" --service-account "$CONTA" \
-    --allow-unauthenticated --min-instances 0 --max-instances 1 --concurrency 40 --cpu 1 --memory 512Mi --timeout 60 \
+    --no-invoker-iam-check --min-instances 0 --max-instances 1 --concurrency 40 --cpu 1 --memory 512Mi --timeout 60 \
     --set-env-vars "CONSULTORIO_AMBIENTE=teste,FIREBASE_PROJETO=$PROJETO,FIREBASE_CHAVE=$FIREBASE_CHAVE" \
     --set-secrets "DATABASE_URL=$SEGREDO:latest"
   local url
   url="$(endereco)"
-  curl -fsS --max-time 60 "$url/api/pronto" >/dev/null && echo "No ar: $url"
+  if ! curl -fsS --max-time 60 "$url/api/pronto" >/dev/null; then
+    echo "Publicado em $url, mas o app não conseguiu falar com o banco."
+    exit 1
+  fi
+  echo "No ar: $url"
   echo "Na primeira vez, autorize ${url#https://} em Firebase > Authentication > Configurações > Domínios autorizados."
 }
 
 convidar() {
   local email="${1:?Uso: scripts/teste-online.sh convidar <e-mail>}" imagem
+  [[ "$email" == *@*.* ]] || { echo "\"$email\" não é um e-mail."; exit 1; }
+  g run services describe "$SERVICO" --region "$REGIAO" >/dev/null 2>&1 || { echo "O app ainda não está no ar: rode antes o publicar."; exit 1; }
+  docker info >/dev/null 2>&1 || { echo "Abra o Docker e tente de novo."; exit 1; }
   imagem="$(g run services describe "$SERVICO" --region "$REGIAO" --format 'value(spec.template.spec.containers[0].image)')"
   gcloud auth configure-docker "$REGIAO-docker.pkg.dev" --quiet >/dev/null 2>&1
   CONSULTORIO_URL="$(endereco)" DATABASE_URL="$(g secrets versions access latest --secret "$SEGREDO")" \
